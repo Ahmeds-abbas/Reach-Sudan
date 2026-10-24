@@ -19,7 +19,7 @@ All results are outcomes of a simulation driven by historical data. They are **n
 3. The depot receives its inflow. If `t >= delay_hours`, the policy dispatches `y[i,t]`, which arrives at `t + L_i`.
    Dispatch is limited by the depot stock and the hourly capacity `C_t` (the daily capacity divided by 24). It is allowed only if the arrival hour falls in an open delivery window before `H`.
 
-Population: `P[i,t+1] = P[i,t] + A[i,t] - D[i,t]`. The observed series are cumulative counts of arrivals, so we interpolate the stock `P` directly. With no departure data, `D = 0` (an assumption).
+Population: `P[i,t+1] = P[i,t] + A[i,t] - D[i,t]`. DTM figures are estimates of how many Zamzam IDPs are present in a locality at a date (a stock), so we interpolate `P` directly between them. With no departure data for Tawila, `D = 0` (an assumption).
 
 ## Policies (identical constraints and information)
 

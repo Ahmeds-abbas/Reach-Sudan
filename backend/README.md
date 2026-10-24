@@ -12,7 +12,13 @@ uvicorn app.main:app --reload --port 8000     # http://localhost:8000/docs
 pytest -q
 ```
 
-On startup the server precomputes all 73 delays × 3 policies (about 1 minute in the background), after which slider requests return in about 20 ms. Before that, an uncached `optimized` request takes about 1 s. Set `WARM_CACHE=0` to skip precomputing.
+On startup the server precomputes all 73 delays × 3 policies in the background (about 30 s), after which requests return in about 5–30 ms. Before that, an uncached `optimized` request takes about 0.3 s. The log line `cache warm complete` marks the end. Set `WARM_CACHE=0` to skip precomputing.
+
+Reproduce and validate the published results (writes `docs/results.md` and `data/processed/tawila_2025_delay_results.csv`, exits non-zero on any failed check):
+
+```bash
+cd backend && python -m scripts.reproduce_results
+```
 
 Environment variables (see `.env.example`):
 
@@ -23,12 +29,38 @@ Environment variables (see `.env.example`):
 
 ## Deploy
 
+The image builds from the **repository root**, because it needs both `backend/` and `data/`:
+
 ```bash
-docker build -f backend/Dockerfile -t cost-of-waiting-api .   # from repo root
-docker run -p 8000:8000 -e ALLOWED_ORIGINS=https://<frontend-origin> -e GEMINI_API_KEY=... cost-of-waiting-api
+docker build -f backend/Dockerfile -t cost-of-waiting-api .
+docker run -p 8000:8000 -e ALLOWED_ORIGINS=https://<frontend-origin> cost-of-waiting-api
 ```
 
-The container listens on `$PORT`, so it works on Render, Railway, Fly or Cloud Run. Add the deployed frontend origin to `ALLOWED_ORIGINS`.
+Tested: the image builds, runs as a non-root user, uses about 90 MB of memory, warms its cache in about 30 s, and serves `/health` and all endpoints. CORS allows only the origins in `ALLOWED_ORIGINS`.
+
+On any Docker host (Render, Railway, Fly.io, Cloud Run):
+
+| Setting | Value |
+|---|---|
+| Dockerfile path | `backend/Dockerfile` |
+| Build context | repository root |
+| Port | the platform's `$PORT` (the container reads it; default 8000) |
+| Health check path | `/health` |
+| Instances / workers | 1 is enough. Results are cached in memory per process |
+| Memory | 512 MB is plenty |
+
+Environment variables:
+
+| Variable | Required | Value |
+|---|---|---|
+| `ALLOWED_ORIGINS` | **yes** | The deployed frontend origin, for example `https://cost-of-waiting.vercel.app` (comma-separated, no trailing slash) |
+| `GEMINI_API_KEY` | no | Without it `/api/explain` returns `source: "fallback"` |
+| `GEMINI_MODEL` | no | Default `gemini-flash-latest` |
+| `WARM_CACHE` | no | Default `1` |
+
+The frontend then sets `VITE_USE_MOCK_API=false` and `VITE_API_BASE_URL=https://<backend-host>/api`.
+
+Free tiers that sleep when idle need about 30 s after waking before slider requests are instant. Open `/health` a minute before the demo.
 
 ## API (contract fields first; all other fields are optional additions)
 

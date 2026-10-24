@@ -29,7 +29,7 @@ from .schemas import (
     SimulateResponse,
 )
 
-log = logging.getLogger("cost_of_waiting")
+log = logging.getLogger("uvicorn.error")  # shown by uvicorn's default logging config
 
 DEFAULT_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
 
