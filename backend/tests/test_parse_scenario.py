@@ -146,7 +146,7 @@ def test_parse_endpoint_unknown_scenario(client):
 
 
 def test_gemini_status_never_reveals_key(client, monkeypatch):
-    monkeypatch.setenv("GEMINI_API_KEY", "AIzaSECRETSECRETSECRETSECRET")
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-test-key-not-real")
     b = client.get("/api/gemini/status").json()
     assert b["api_key_configured"] is True
-    assert "AIza" not in str(b)
+    assert "fake-test-key" not in str(b)
