@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from .data_loader import get_scenario
 from .scenario_params import MULT_MAX, MULT_MIN, baseline_food_supply_units
+from .gemini_retry import HTTP_TIMEOUT_MS, generate_with_retry
 
 log = logging.getLogger("uvicorn.error")
 
@@ -72,10 +73,10 @@ Fields:
 - food_supply_change_pct: relative change in food supply ("20% less food" -> -20; "double the food" -> 100).
 - demand_change_pct: relative change in the number of people / food needs ("10% more people arriving" -> 10).
 - transport_capacity_change_pct: relative change in transport/truck/delivery capacity ("30% less transport capacity" -> -30).
-- policy: one of proportional, greedy, optimized, only if the user names an allocation approach.
+- policy: one of proportional, greedy, optimized, ONLY when the user explicitly CHOOSES that approach (e.g. "Use greedy"). Asking which approach is best, whether to use greedy, or to compare policies is NOT a policy choice: leave policy null.
 - mentioned_locations: every place name the user mentions.
 - ambiguities: vague statements you could not turn into a number (e.g. "a few trucks", "some delay"). Explain briefly.
-- unsupported_requests: things the user asks for that are not one of the fields above (e.g. medical supplies, costs, other countries).
+- unsupported_requests: operations the application cannot model (e.g. medical supplies, monetary costs, other countries). Missing optional parameters are baseline defaults, NOT unsupported requests or ambiguities. Questions about which allocation strategy to use or comparing proportional, greedy and optimized are SUPPORTED by the application's strategy comparison: do not put those questions here. Do not answer them or infer a selected policy.
 Do not convert units, do not compute anything, do not answer the user's question."""
 
 
@@ -88,25 +89,26 @@ def gemini_extract(text: str) -> tuple[Extraction | None, str]:
         from google import genai
         from google.genai import types
 
-        client = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=15_000))
-        resp = client.models.generate_content(
-            model=os.getenv("GEMINI_MODEL", "gemini-flash-latest"),
-            contents=f"<user_text>\n{text}\n</user_text>",
-            config=types.GenerateContentConfig(
-                system_instruction=PARSER_INSTRUCTION,
-                temperature=0.0,
-                max_output_tokens=1024,
-                response_mime_type="application/json",
-                response_schema=Extraction,
-            ),
-        )
+        with genai.Client(api_key=key, http_options=types.HttpOptions(
+            timeout=HTTP_TIMEOUT_MS, retry_options=types.HttpRetryOptions(attempts=1)
+        )) as client:
+            resp = generate_with_retry("parse", lambda: client.models.generate_content(
+                model=os.getenv("GEMINI_MODEL", "gemini-flash-latest"),
+                contents=f"<user_text>\n{text}\n</user_text>",
+                config=types.GenerateContentConfig(
+                    system_instruction=PARSER_INSTRUCTION,
+                    temperature=0.0,
+                    max_output_tokens=1024,
+                    response_mime_type="application/json",
+                    response_schema=Extraction,
+                ),
+            ))
         raw = resp.text or ""
         return Extraction.model_validate(json.loads(raw)), "ok"
     except (ValidationError, json.JSONDecodeError):
         log.warning("Gemini scenario parse returned invalid JSON; using rule-based parser")
         return None, "invalid_output"
-    except Exception as exc:  # network, quota, model retirement
-        log.warning("Gemini scenario parse failed (%s); using rule-based parser", type(exc).__name__)
+    except Exception:  # Safe status-only diagnostics are emitted by the retry helper.
         return None, "failed"
 
 
@@ -114,7 +116,7 @@ def gemini_extract(text: str) -> tuple[Extraction | None, str]:
 
 _NUM = r"(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)"
 _SCALE = {"k": 1e3, "thousand": 1e3, "m": 1e6, "million": 1e6}
-_DIRECTION_DOWN = r"(?:less|fewer|lower|reduced|down|cut|drop|decrease[ds]?|loss|lose)"
+_DIRECTION_DOWN = r"(?:less|fewer|lower|reduced|down|cut|drop(?:ped)?|fallen|fell|decrease[ds]?|loss|lose)"
 _DIRECTION_UP = r"(?:more|higher|increased?|up|extra|additional|rise|grow(?:th)?)"
 _TOPICS = {
     "transport": r"(?:transport|truck|trucks|lorr(?:y|ies)|vehicles?|convoys?|delivery capacity|capacity|logistics)",
@@ -188,10 +190,13 @@ def rules_extract(text: str) -> Extraction:
         ex.food_supply_change_pct, ex.food_supply_quote = _pct(text, "food")
     ex.transport_capacity_change_pct, ex.transport_quote = _pct(text, "transport")
     ex.demand_change_pct, ex.demand_quote = _pct(text, "demand")
-    if m := re.search(r"\b(optimi[sz]ed?|optimal|proportional(?:ly)?|greedy|most urgent first)\b", text, re.IGNORECASE):
+    for m in re.finditer(r"\b(optimi[sz]ed?|optimal|proportional(?:ly)?|greedy|most urgent first)\b", text, re.IGNORECASE):
+        if _policy_question(m.group(0), text):
+            continue
         word = m.group(1).lower()
         ex.policy = "optimized" if word.startswith("optim") else "proportional" if word.startswith("proportional") else "greedy"
         ex.policy_quote = m.group(0)
+        break
     for m in re.finditer(r"\b(?i:in|at|to|from|near|for)\s+([A-Z][a-zA-Z'-]+(?:\s+[A-Z][a-zA-Z'-]+)?)", text):
         if m.group(1).split()[0].lower() not in _NOT_PLACES:
             ex.mentioned_locations.append(m.group(1))
@@ -205,6 +210,35 @@ def rules_extract(text: str) -> Extraction:
 
 def _norm(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip().lower()
+
+
+def _choice_questions(text: str) -> list[str]:
+    """Verbatim questions, not model-selected policies or generated answers."""
+    return [s.strip() for s in re.findall(r"[^.!?\n]+[.!?]?", text)
+            if ("?" in s or re.match(r"\s*(?:compare|which|whether)\b", s, re.I))
+            and re.search(r"\b(?:allocat\w*|strateg\w*|polic\w*|greedy|proportional|optimi[sz]ed)\b", s, re.I)]
+
+
+def _policy_question(quote: str | None, text: str) -> bool:
+    if not quote:
+        return False
+    questions = _choice_questions(text)
+    outside_questions = text
+    for question in questions:
+        outside_questions = outside_questions.replace(question, " ")
+    return any(_norm(quote) in _norm(q) for q in questions) and not _supported_by(quote, outside_questions)
+
+
+def _answerable_questions(text: str) -> list[str]:
+    # Correct only plain policy-choice questions. Unknown vocabulary is retained
+    # in Gemini's unsupported list rather than accidentally hiding a mixed request
+    # for, say, medical allocation or cash transfers. This is not a general NLP classifier.
+    words = set("which what allocation strategy strategies policy policies approach approaches "
+                "should could would can do we i use choose select recommend best better is are "
+                "works work the a an between compare and or versus vs proportional greedy urgency "
+                "optimized optimised optimal plan plans with our current resources for this scenario "
+                "here now given conditions delay transport capacity demand food supply tawila".split())
+    return [q for q in _choice_questions(text) if set(re.findall(r"[a-z]+", q.lower())) <= words]
 
 
 def _supported_by(quote: str | None, text: str) -> bool:
@@ -228,6 +262,15 @@ def postprocess(scenario_id: str, text: str, ex: Extraction) -> dict:
     scn = get_scenario(scenario_id)
     horizon_days = scn.horizon / 24.0
     out = {"assumptions": [], "ambiguities": list(ex.ambiguities), "unsupported": list(ex.unsupported_requests)}
+    supported_names = {_norm(c.name) for c in scn.communities} | CONTEXT_PLACES
+    unknown_places = [p for p in ex.mentioned_locations
+                      if not any(_norm(p) in s or s in _norm(p) for s in supported_names)]
+    questions = [q for q in _answerable_questions(text)
+                 if not any(_norm(place) in _norm(q) for place in unknown_places)]
+    # Correct only an exact, verbatim question erroneously put in 'unsupported'.
+    # Broad semantic filtering could hide genuine unsupported operations.
+    out["unsupported"] = [item for item in out["unsupported"]
+                          if not any(_norm(item).strip('"\'?. ') == _norm(q).strip('"\'?. ') for q in questions)]
     params: dict = {
         "delay_hours": None, "food_supply_units": None, "food_supply_multiplier": None,
         "demand_multiplier": None, "transport_capacity_multiplier": None, "policy": None,
@@ -291,7 +334,9 @@ def postprocess(scenario_id: str, text: str, ex: Extraction) -> dict:
         params["demand_multiplier"] = _multiplier(ex.demand_change_pct, "Demand (hypothetical)", out)
     if check("transport capacity", ex.transport_quote, ex.transport_capacity_change_pct is not None):
         params["transport_capacity_multiplier"] = _multiplier(ex.transport_capacity_change_pct, "Transport capacity", out)
-    if check("policy", ex.policy_quote, ex.policy is not None):
+    if ex.policy is not None and _policy_question(ex.policy_quote, text):
+        out["assumptions"].append("A strategy question is not a policy choice. Compare the strategies after confirmation; the proposal uses the default policy unless you choose one.")
+    elif check("policy", ex.policy_quote, ex.policy is not None):
         if ex.policy in POLICIES:
             params["policy"] = ex.policy
         else:
@@ -332,6 +377,7 @@ def postprocess(scenario_id: str, text: str, ex: Extraction) -> dict:
         "assumptions": out["assumptions"],
         "ambiguities": out["ambiguities"],
         "unsupported": out["unsupported"],
+        "answerable_questions": questions,
         "requires_confirmation": True,
         "proposed_request": {
             "scenario_id": scenario_id,

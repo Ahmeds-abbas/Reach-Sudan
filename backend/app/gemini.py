@@ -18,6 +18,7 @@ from .data_loader import get_scenario
 from .evaluation import compare_payload, simulate_payload
 from .interventions import evaluate_interventions
 from .scenario_params import BASELINE, Params
+from .gemini_retry import HTTP_TIMEOUT_MS, generate_with_retry
 
 log = logging.getLogger("uvicorn.error")
 
@@ -30,6 +31,7 @@ Rules:
 - Never claim lives saved, deaths, or real-world impact. These are simulation outcomes, not measured aid deliveries.
 - Population figures are partly observed and partly interpolated or split by assumption. Supply, capacity, logistics and any parameter overrides are SIMULATED or hypothetical assumptions. Say so briefly.
 - Units: one food unit = one person's daily ration, so unmet units = unmet person-days.
+- The optimizer minimises priority-weighted unmet need, not necessarily the unweighted total. Label both distinctly. A person-day equivalence is NOT a count of actual people reached. Adequate status at hour 72 does not erase shortages earlier in the 168-hour horizon.
 Answer, in this order, in short plain paragraphs (no headings, no bullet lists, under 300 words):
 1) what happened in this simulation; 2) which communities face the greatest shortages; 3) why food was allocated this way;
 4) how the chosen strategy compares with the alternatives; 5) which constraints limit the response, using the intervention comparison;
@@ -141,22 +143,23 @@ def deterministic_explanation(g: dict) -> str:
     paras = [
         f"With a {g['delay_hours']}-hour response delay, the {g['selected_policy']} strategy leaves "
         f"{_fmt(r['total_unmet_person_days'])} unmet person-days over {days:g} days ({r['demand_coverage_pct']:.1f}% of "
-        f"food needs met). Each extra hour of delay adds about {_fmt(r['marginal_delay_cost_per_hour'])} person-days.",
+        f"food needs met). The marginal change for an extra hour of delay is {_fmt(r['marginal_delay_cost_per_hour'])} person-days.",
         f"The largest shortfalls are at {worst_comm[0]['name']} ({_fmt(worst_comm[0]['unmet_person_days'])} person-days) "
         f"and {worst_comm[1]['name']} ({_fmt(worst_comm[1]['unmet_person_days'])})."
         + (f" At hour 72, {', '.join(crit)} {'is' if len(crit) == 1 else 'are'} critical." if crit else ""),
-        "The optimizer plans the whole week with linear programming, giving new arrivals 1.5x priority, sending food "
+        f"The priority-weighted objective is {_fmt(r['weighted_unmet_person_days'])} weighted person-days, distinct from the unweighted food gap. "
+        "The optimizer minimizes that weighted objective with linear programming, giving new arrivals 1.5x priority, sending food "
         "ahead of need while trucks are free, and replanning daily or when new displacement reports arrive. It only "
         "uses reports already published at each decision.",
-        f"Across strategies with identical resources, {best['policy']} does best here ({_fmt(best['total_unmet_person_days'])}) "
-        f"and {worst['policy']} worst ({_fmt(worst['total_unmet_person_days'])}). With perfect hindsight, the planner "
+        f"Across strategies with identical resources, {best['policy']} has the lowest unweighted unmet need here ({_fmt(best['total_unmet_person_days'])}) "
+        f"and {worst['policy']} the highest ({_fmt(worst['total_unmet_person_days'])}). This ranking can differ from the weighted objective. With perfect hindsight, the planner "
         f"could reach {_fmt(g['perfect_information_benchmark']['total_unmet_person_days'])}: the gap is the cost of not knowing.",
         f"Transport capacity was fully used in {d['capacity_binding_share_pct']:.0f}% of dispatch hours and the depot "
         f"was empty in {d['depot_empty_share_pct']:.0f}% of them. {g['intervention_headline']}",
         "Population figures combine dated IOM DTM and MSF reports with interpolation and an assumed split across "
         "hypothetical reception sites; supply, capacity and transit times are simulated"
         + ("" if ep["is_baseline"] else ", and this run uses hypothetical parameter changes")
-        + ". These are simulation outcomes, not measured deliveries or lives saved.",
+        + ". Adequate status at hour 72 does not erase earlier shortages accumulated over the full horizon. Person-day equivalents are not counts of actual people reached. These are simulation outcomes, not measured deliveries or lives saved.",
     ]
     return "\n\n".join(paras)
 
@@ -165,12 +168,14 @@ def _generate(key: str, model: str, contents: str) -> str:
     from google import genai
     from google.genai import types
 
-    client = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=20_000))
-    resp = client.models.generate_content(
-        model=model,
-        contents=contents,
-        config=types.GenerateContentConfig(system_instruction=SYSTEM_INSTRUCTION, temperature=0.2, max_output_tokens=1200),
-    )
+    with genai.Client(api_key=key, http_options=types.HttpOptions(
+        timeout=HTTP_TIMEOUT_MS, retry_options=types.HttpRetryOptions(attempts=1)
+    )) as client:
+        resp = client.models.generate_content(
+            model=model,
+            contents=contents,
+            config=types.GenerateContentConfig(system_instruction=SYSTEM_INSTRUCTION, temperature=0.2, max_output_tokens=1200),
+        )
     return (resp.text or "").strip()
 
 
@@ -181,9 +186,8 @@ def gemini_explanation(grounding: dict) -> tuple[str | None, str | None, str]:
         return None, None, "gemini_not_configured"
     model = os.getenv("GEMINI_MODEL", DEFAULT_MODEL)
     try:
-        text = _generate(key, model, "Explain these computed results:\n" + json.dumps(grounding, indent=1))
-    except Exception as exc:  # network, quota, model retirement: degrade gracefully
-        log.warning("Gemini explanation failed (%s)", type(exc).__name__)
+        text = generate_with_retry("explain", lambda: _generate(key, model, "Explain these computed results:\n" + json.dumps(grounding, indent=1)))
+    except Exception:  # Retry helper emits status-only diagnostics; never log contents.
         return None, None, "gemini_failed"
     if not text:
         return None, None, "gemini_empty"

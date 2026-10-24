@@ -9,6 +9,8 @@ const examples = [
   'We have 150,000 daily food rations, 30% less transport capacity and a 36-hour delay. How should we distribute the supplies?',
   'Compare an immediate response with waiting 24 hours, using the Tawila baseline resources.',
 ]
+const reviewHeadings = { assumptions: 'Assumptions and conversions', ambiguities: 'Needs clarification', unsupported: 'Unsupported inputs', missing_fields: 'Using baseline defaults' }
+const defaultNames: Record<string, string> = { delay_hours: 'Response delay', food_supply: 'Food supply', demand_multiplier: 'Demand multiplier', transport_capacity_multiplier: 'Transport multiplier', policy: 'Allocation strategy (proposal default, not an extracted choice)' }
 const originLabels = { baseline: 'Baseline assumption', manual: 'Manually entered', description: 'From the last interpreted description' }
 
 export function ScenarioBuilder({ lab, pending }: { lab: ScenarioLabController; pending: boolean }) {
@@ -24,8 +26,9 @@ export function ScenarioBuilder({ lab, pending }: { lab: ScenarioLabController; 
         {lab.parserError && <p className="lab-inline-error" role="alert">{lab.parserError} Nothing has been extracted from your description. You can still enter supported parameters manually.</p>}
         {lab.interpretation && <div className="parser-review"><strong>Proposed parameters · source: {lab.interpretation.source} · Gemini: {lab.interpretation.gemini_status}</strong>
           <p>Review the proposal before confirming. Missing fields use backend defaults, not invented estimates.</p>
-          <dl>{Object.entries(lab.interpretation.evidence).map(([field, quote]) => <div key={field}><dt>{field}</dt><dd>“{quote}”</dd></div>)}</dl>
-          {(['assumptions', 'ambiguities', 'unsupported', 'missing_fields'] as const).map((kind) => lab.interpretation![kind].length > 0 && <div key={kind}><strong>{kind.replace('_', ' ')}</strong><ul>{lab.interpretation![kind].map((note, i) => <li key={i}>{note}</li>)}</ul></div>)}
+          <strong>Explicitly extracted values · verbatim evidence</strong><dl>{Object.entries(lab.interpretation.evidence).map(([field, quote]) => <div key={field}><dt>{field}</dt><dd>“{quote}”</dd></div>)}</dl>
+          {(['assumptions', 'ambiguities', 'unsupported', 'missing_fields'] as const).map((kind) => lab.interpretation![kind].length > 0 && <div key={kind}><strong>{reviewHeadings[kind]}</strong><ul>{lab.interpretation![kind].map((note, i) => <li key={i}>{kind === 'missing_fields' ? defaultNames[note] ?? note : note}{kind === 'missing_fields' && note === 'policy' ? `: ${policies[lab.interpretation!.proposed_request.policy]}` : ''}</li>)}</ul></div>)}
+          {!!lab.interpretation.answerable_questions?.length && <div><strong>Questions you can explore</strong><ul>{lab.interpretation.answerable_questions.map((question) => <li key={question}>{question}</li>)}</ul><a href="#comparison" className="text-button">Compare allocation strategies after confirmation →</a><p>A comparison question does not select a policy for you.</p></div>}
         </div>}
         <p className="lab-note" id="scenario-limits">Current support: the Tawila historical replay, four existing model communities, a fixed 168-hour horizon, resource overrides, information lead time, delay and allocation policy. Parsing uses Gemini or the labelled rules fallback. Food and transport edits are hypothetical operational scenarios. No new communities, routes or coordinates are inferred from text.</p>
       </div>
@@ -49,6 +52,7 @@ export function ScenarioBuilder({ lab, pending }: { lab: ScenarioLabController; 
         <p className="lab-note">Confirm Scenario runs the reviewed delay and strategy through the existing API. Run Optimization then requests the optimized policy. {isDemoMode ? 'Demo mode uses a fixed recipe, not a mathematical optimum.' : 'Python calculates allocations; Gemini interprets and explains.'}</p>
       </div>
     </div>
+    {lab.confirmed && lab.usable && <nav className="scenario-next-steps" aria-label="Next steps for this scenario"><strong>Scenario ready. What next?</strong><a href="#scenario-results">Inspect results</a><a href="#interventions">Rank interventions</a><a href="#scenario-comparison">Compare scenarios</a><a href="#understanding-results">Ask Gemini</a><a href="#uncertainty">Evaluate uncertainty</a><a href="#briefing-title">Download briefing</a></nav>}
     <GuidedExample lab={lab} pending={pending} />
   </section>
 }

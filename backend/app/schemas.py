@@ -197,6 +197,7 @@ class ProposedRequest(BaseModel):
 
 
 class ParseScenarioResponse(BaseModel):
+    answerable_questions: list[str] = Field(default_factory=list)
     scenario_id: str
     extracted_parameters: ExtractedParameters
     evidence: dict[str, str]

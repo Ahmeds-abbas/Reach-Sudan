@@ -82,7 +82,7 @@ export function CommunityMap({ communities, selected, onSelect, delay }: Props) 
         {!communities.length && <div className="empty-state">Community results will appear here.</div>}
       </div>
     </div>
-    <div className="community-snapshot"><strong>Community conditions shown at +72 hours.</strong><span>After arrivals, before hourly demand. Red: unmet demand this hour. Amber: a shortage in the next 24 hours. Green: neither. A community may have recovered from an earlier shortage.</span></div>
+    <div className="community-snapshot"><strong>Community conditions shown at +72 hours.</strong><span>After arrivals, before hourly demand. Red: unmet demand this hour. Amber: a shortage in the next 24 hours. Green: neither. Adequate at +72h does not mean no earlier shortage: cumulative unmet person-days retain all shortages over the full 168-hour horizon.</span></div>
     {mapped.length < communities.length && <p className="map-missing">Some communities have no verified coordinates and are shown only in the schematic. No routes or population movements are inferred.</p>}
     {selectedCommunity ? <div className="community-details">
       <div className="community-detail-title"><span className="eyebrow">SELECTED COMMUNITY</span><h3>{selectedCommunity.name}</h3><span className={`status status-${selectedCommunity.status}`}>{statuses[selectedCommunity.status]}</span><small>{isDemoMode ? 'Illustrative community · demo data' : 'Modelled community conditions'}</small></div>
@@ -94,6 +94,7 @@ export function CommunityMap({ communities, selected, onSelect, delay }: Props) 
         <div><dt>Modelled allocation</dt><dd>{number(selectedCommunity.allocated_units)} <small>person-day rations</small></dd></div>
         <div><dt>Unmet assistance</dt><dd>{number(selectedCommunity.unmet_person_days)} <small>person-days</small></dd></div>
       </dl>
+      {selectedCommunity.status === 'adequate' && selectedCommunity.unmet_person_days > 0 && <p className="recovery-note">{selectedCommunity.time_to_shortage_hours !== null && selectedCommunity.time_to_shortage_hours < 72 ? 'Adequate at +72h, with earlier simulated unmet need.' : 'Adequate at +72h is a snapshot, not a guarantee for the whole horizon.'} The seven-day total is {number(selectedCommunity.unmet_person_days)} unmet person-days; it includes all deficits before and after the status snapshot.</p>}
       <p className="modelled-note">Supply figures are modelled person-day food rations, not verified inventory measurements.</p>
     </div> : <div className="empty-state">Community details will appear when a scenario is available.</div>}
   </section>

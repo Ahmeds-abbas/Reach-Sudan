@@ -41,7 +41,7 @@ function App() {
       {error && <div className="error-banner" role="alert"><span>{error} {result ? 'Previous results are retained and labelled above.' : 'No results are available.'}</span><button onClick={dashboard.retry}>Retry</button></div>}
       <ScenarioBuilder lab={lab} pending={pending} />
       {lab.draftChanged && <div className="draft-stale" aria-live="polite"><strong>Scenario draft changed.</strong> Displayed results are from the last calculated scenario, not these edits. Confirm supported parameters to recalculate.</div>}
-      <div className="primary-grid">
+      <div className="primary-grid" id="scenario-results">
         <div className={`map-column ${pending ? 'is-updating' : ''}`} aria-busy={pending}><CommunityMap communities={communities} selected={selectedId} onSelect={setSelected} delay={completedDelay} /></div>
         <aside className="control-column" aria-label="Simulation controls and outcomes">
           <DelayControl delay={dashboard.delay} onChange={dashboard.setDelay} pending={pending} />

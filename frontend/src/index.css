@@ -379,3 +379,11 @@ footer > a { color: #30502d; }
 #interventions > p { margin: 18px 24px; }
 #interventions > .intervention-ranking { padding: 0 24px; margin: 0; }
 #interventions .intervention-ranking > li:last-child { border-bottom: 0; }
+
+/* Lightweight contextual navigation; links never trigger calculations. */
+.scenario-next-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 18px 24px; border-top: 1px solid #c4ccbf; background: #f3f6ee; font-size: 12px; }
+.scenario-next-steps a { color: #005d30; text-underline-offset: 4px; }
+.recovery-note { padding: 12px 24px; margin: 0; background: #f3f6ee; color: #303b34; font-size: 12px; line-height: 1.7; }
+.explanation-full p { white-space: pre-line; }
+html { scroll-padding-top: 24px; }
+@media (max-width: 700px) { .scenario-next-steps strong { flex-basis: 100%; } }

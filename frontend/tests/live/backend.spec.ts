@@ -144,6 +144,9 @@ test('v2 lab integrates parser, every override, interventions, A/B, distribution
   expect(ranked.baseline.effective_parameters.transport_capacity_multiplier).toBe(.7)
   await expect(page.locator('.intervention-ranking > li')).toHaveCount(4)
   await expect(page.locator('#interventions')).toContainText(ranked.note)
+  for (const row of ranked.interventions.filter((r) => r.unmet_person_days_reduced < 0)) {
+    await expect(page.locator('.intervention-ranking > li').filter({ hasText: row.label })).toContainText(`${number(Math.abs(row.unmet_person_days_reduced))} person-days increased unmet need`)
+  }
 
   await page.locator('#explanation-question').fill('Why does transport matter more than food here?')
   const explainResponse = page.waitForResponse((r) => r.url().endsWith('/api/explain') && r.ok())
@@ -215,4 +218,33 @@ test('v2 lab integrates parser, every override, interventions, A/B, distribution
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.locator('.scenario-builder').screenshot({ path: testInfo.outputPath('scenario-builder-v2.png'), scale: 'css' })
   await page.screenshot({ path: testInfo.outputPath('scenario-lab-v2.png'), fullPage: true, scale: 'css' })
+})
+
+test('reported strategy question retains exact provenance, defaults and supported comparison navigation', async ({ page }, testInfo) => {
+  test.setTimeout(120000)
+  const text = 'Deliveries are delayed by 24 hours, and transport capacity has fallen by 30%. Which allocation strategy should we use?'
+  await page.goto('/')
+  await expect(page.getByRole('status').first()).toContainText('Showing proportional')
+  await page.locator('#scenario-description').fill(text)
+  const response = page.waitForResponse((r) => r.url().endsWith('/api/parse-scenario') && r.ok())
+  await page.getByRole('button', { name: 'Interpret Scenario', exact: true }).click()
+  const parsed = await (await response).json() as ParseScenarioResponse
+  console.info(`Live parser source=${parsed.source} status=${parsed.gemini_status}`)
+  expect(parsed.extracted_parameters.delay_hours).toBe(24)
+  expect(parsed.extracted_parameters.transport_capacity_multiplier).toBe(.7)
+  expect(parsed.extracted_parameters.policy).toBeNull()
+  expect(parsed.unsupported).toEqual([])
+  expect(parsed.ambiguities).toEqual([])
+  expect(parsed.answerable_questions).toContain('Which allocation strategy should we use?')
+  for (const quote of Object.values(parsed.evidence)) expect(text.toLowerCase()).toContain(quote.toLowerCase())
+  await expect(page.locator('.parser-review')).toContainText('Using baseline defaults')
+  await expect(page.locator('.parser-review')).toContainText('Questions you can explore')
+  await expect(page.locator('.parser-review')).not.toContainText('Unsupported inputs')
+  await page.getByRole('button', { name: 'Confirm Scenario', exact: true }).click()
+  await expect(page.getByRole('status').first()).toContainText('Showing optimized allocation · 24h')
+  const nav = page.getByRole('navigation', { name: 'Next steps for this scenario' })
+  await expect(nav.getByRole('link')).toHaveCount(6)
+  await nav.getByRole('link', { name: 'Inspect results' }).click()
+  expect(new URL(page.url()).hash).toBe('#scenario-results')
+  await page.locator('.scenario-builder').screenshot({ path: testInfo.outputPath('interpretation-review.png'), scale: 'css' })
 })

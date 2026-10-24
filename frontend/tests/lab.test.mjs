@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { baselineParameters, hasResourceOverrides, validateLabParameters, v1Request, scenarioRequest } from '../src/services/labParameters.ts'
 import { buildBriefing, escapeHtml } from '../src/services/briefing.ts'
 import { simulateMock } from '../src/data/mockScenario.ts'
+import { unmetChange } from '../src/components/Dashboard/format.ts'
 
 test('v1 adapter sends only verified parameters and never leaks draft resources', () => {
   assert.deepEqual(v1Request({ ...baselineParameters, delayHours: 36, policy: 'optimized' }, 2500000), {
@@ -55,4 +56,11 @@ test('v2 request preserves absolute seven-day food units, zero food and informat
   assert.throws(() => scenarioRequest({ ...baselineParameters, supplyUnits: 1, supplyMultiplier: 1 }, 4600000), /either/)
   for (const informationLeadHours of [-1, 73, .5]) assert.ok(validateLabParameters({ ...baselineParameters, informationLeadHours }).length)
   for (const demandMultiplier of [.25, 2]) assert.equal(validateLabParameters({ ...baselineParameters, demandMultiplier }).length, 0)
+})
+
+test('signed reductions become explicit increased/reduced need without changing values or conflating objectives', () => {
+  assert.equal(unmetChange(-1234), '1,234 person-days increased unmet need')
+  assert.equal(unmetChange(1234), '1,234 person-days reduced unmet need')
+  assert.equal(unmetChange(0), '0 person-days change in unmet need')
+  assert.equal(unmetChange(234, true), '234 weighted person-days reduced unmet need')
 })

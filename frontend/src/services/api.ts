@@ -187,6 +187,7 @@ export const api = {
     : request('/delay-curve', (v): v is DelayCurveResponse => delayCurve(v) && v.scenario_id === body.scenario_id && v.policy === body.policy && applied(v.effective_parameters, body.overrides), signal, body),
   parseScenario: (text: string, signal?: AbortSignal) => liveRequest<ParseScenarioResponse>('/parse-scenario', (v): v is ParseScenarioResponse =>
     object(v) && v.scenario_id === 'tawila_2025' && object(v.extracted_parameters) && object(v.evidence) && Object.values(v.evidence).every((x) => typeof x === 'string')
+    && (v.answerable_questions === undefined || strings(v.answerable_questions))
     && strings(v.assumptions) && strings(v.ambiguities) && strings(v.unsupported) && strings(v.missing_fields)
     && v.requires_confirmation === true && object(v.proposed_request) && policy(v.proposed_request.policy) && nonnegative(v.proposed_request.delay_hours)
     && (v.source === 'gemini' || v.source === 'rules'), signal, { scenario_id: 'tawila_2025', text }),

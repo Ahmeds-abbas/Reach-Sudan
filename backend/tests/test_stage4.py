@@ -71,6 +71,23 @@ def test_briefing_without_uncertainty(client):
     assert b["uncertainty"] is None and "## Uncertainty" not in b["markdown"]
 
 
+@pytest.mark.parametrize("overrides", [None, {"transport_capacity_multiplier": .7}, {"food_supply_units": 150000}])
+def test_briefing_preserves_confirmed_baseline_or_custom_results_and_honest_labels(client, overrides):
+    request = {"scenario_id": SID, "delay_hours": 36, "policy": "optimized", "overrides": overrides}
+    sim = client.post("/api/simulate", json=request).json()
+    b = client.post("/api/briefing", json={**request, "include_uncertainty": False}).json()
+    assert b["confirmed_parameters"] == sim["effective_parameters"]
+    assert b["results"]["total_unmet_person_days"] == sim["total_unmet_person_days"]
+    assert b["results"]["weighted_unmet_person_days"] == sim["weighted_unmet_person_days"]
+    assert "Priority-weighted objective" in b["markdown"]
+    assert "Adequate status does not erase earlier shortages" in b["markdown"]
+    assert "not actual people reached or lives saved" in b["markdown"]
+    for item in b["interventions"]:
+        if item["unmet_person_days_reduced"] < 0:
+            assert f"{abs(item['unmet_person_days_reduced']):,.0f} person-days increased unmet need" in b["markdown"]
+    assert b["sources"] and b["disclaimers"]
+
+
 def test_demo_config_runs_end_to_end(client):
     d = client.get("/api/demo").json()
     assert d["scenario_id"] == SID

@@ -168,7 +168,11 @@ def _markdown(d: dict) -> str:
         "",
         "## Results",
         f"- Unmet need: **{r['total_unmet_person_days']:,.0f} person-days** ({r['demand_coverage_pct']:.1f}% of food needs met)",
+        f"- Priority-weighted objective: {r['weighted_unmet_person_days']:,.0f} weighted person-days (distinct from unweighted unmet need).",
+        "- The optimizer minimizes priority-weighted unmet need; it need not minimize the unweighted total under decision-time forecasts.",
         f"- Each extra hour of delay: about {r['marginal_delay_cost_per_hour']:,.0f} person-days",
+        "- Community status is a +72-hour snapshot. Adequate status does not erase earlier shortages; unmet person-days accumulate over all 168 hours.",
+        "- Person-day equivalents are not actual people reached or lives saved.",
         "",
         "| Community | Status at 72 h | Unmet person-days | Food delivered |",
         "|---|---|---|---|",
@@ -179,7 +183,9 @@ def _markdown(d: dict) -> str:
     lines += [f"- {s['policy']}: {s['total_unmet_person_days']:,.0f} person-days ({s['demand_coverage_pct']:.1f}% met)"
               for s in d["policy_comparison"]]
     lines += ["", "## What would help most", d["intervention_headline"]]
-    lines += [f"{i['rank']}. {i['label']}: {i['unmet_person_days_reduced']:,.0f} person-days ({i['improvement_pct']:.1f}%)"
+    lines += [f"{i['rank']}. {i['label']}: {abs(i['unmet_person_days_reduced']):,.0f} person-days "
+              f"{'increased unmet need' if i['unmet_person_days_reduced'] < 0 else 'reduced unmet need' if i['unmet_person_days_reduced'] > 0 else 'change in unmet need'} "
+              f"({abs(i['improvement_pct']):.1f}% {'increase' if i['unmet_person_days_reduced'] < 0 else 'reduction'})"
               for i in d["interventions"]]
     if d["uncertainty"]:
         u = d["uncertainty"]
