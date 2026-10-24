@@ -5,9 +5,9 @@ export default defineConfig({
   fullyParallel: true,
   use: { baseURL: 'http://127.0.0.1:4173', trace: 'retain-on-failure', channel: 'chrome' },
   projects: [
-    { name: 'desktop', testIgnore: '**/backend-mode.spec.ts', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 1000 } } },
-    { name: 'mobile', testIgnore: '**/backend-mode.spec.ts', use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium' } },
-    { name: 'backend-mode', testMatch: '**/backend-mode.spec.ts', use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:4174' } },
+    { name: 'desktop', testIgnore: ['**/backend-mode.spec.ts', '**/api.spec.ts'], use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 1000 } } },
+    { name: 'mobile', testIgnore: ['**/backend-mode.spec.ts', '**/api.spec.ts'], use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium' } },
+    { name: 'backend-mode', testMatch: ['**/backend-mode.spec.ts', '**/api.spec.ts'], use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:4174' } },
   ],
   webServer: [{
     command: 'npm run dev -- --host 127.0.0.1 --port 4173 --strictPort',

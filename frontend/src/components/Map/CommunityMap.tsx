@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { CircleMarker, MapContainer, TileLayer, Tooltip, useMap, ZoomControl } from 'react-leaflet'
 import { LocateFixed, MapPin } from 'lucide-react'
 import 'leaflet/dist/leaflet.css'
-import { illustrativePositions } from '../../data/mockScenario'
+import { DEMO_EVALUATION_HOUR, illustrativePositions } from '../../data/mockScenario'
 import { isDemoMode } from '../../services/api'
 import type { Community } from '../../types/api'
 import { number, statusColors, statuses } from '../Dashboard/format'
@@ -50,13 +50,14 @@ export function CommunityMap({ communities, selected, onSelect, delay }: Props) 
       {tileError && <div className="tile-notice" role="status">Some map tiles are unavailable. Community details remain accessible below. <button onClick={() => { setTileError(false); setTileVersion((v) => v + 1) }}>Retry map</button></div>}
       <div className="map-legend">{(['adequate', 'warning', 'critical'] as const).map((status) => <span key={status}><i style={{ background: statusColors[status] }} />{statuses[status]}</span>)}</div>
     </div>
+    <p className="map-missing">{isDemoMode ? `Demo snapshot at +${DEMO_EVALUATION_HOUR}h: inventory after arrivals, before hourly demand. Red: unmet demand this hour; amber: shortage in the next 24h; green: neither. Earlier shortages may have recovered.` : 'Inventory and status are supplied by the backend. Evaluation time has not been supplied by the agreed API contract.'}</p>
     <div className="community-selector" aria-label="Select community">{communities.map((c) => <button key={c.id} onClick={() => onSelect(c.id)} className={c.id === selectedCommunity?.id ? 'selected' : ''} aria-pressed={c.id === selectedCommunity?.id}><i style={{ background: statusColors[c.status] }} />{c.name.replace('Community ', '')}<span>{statuses[c.status]}</span></button>)}</div>
     {mapped.length < communities.length && <p className="map-missing">Some communities have no verified coordinates and are listed without map markers.</p>}
     {selectedCommunity ? <div className="community-details">
       <div className="community-detail-title"><h3>{selectedCommunity.name}</h3><span className={`status status-${selectedCommunity.status}`}>{statuses[selectedCommunity.status]}</span><small>{isDemoMode ? 'Illustrative community · demo data' : 'Computed community state'}</small></div>
       <dl className="detail-grid">
         <div><dt>Population</dt><dd>{number(selectedCommunity.population)}</dd></div>
-        <div><dt>Inventory at response</dt><dd>{number(selectedCommunity.inventory_units)} <small>rations</small></dd></div>
+        <div><dt>{isDemoMode ? `Inventory at +${DEMO_EVALUATION_HOUR}h` : 'Reported inventory'}</dt><dd>{number(selectedCommunity.inventory_units)} <small>rations</small></dd></div>
         <div><dt>7-day demand</dt><dd>{selectedCommunity.projected_demand_units == null ? 'Not supplied' : number(selectedCommunity.projected_demand_units)} <small>{selectedCommunity.projected_demand_units == null ? '' : 'rations'}</small></dd></div>
         <div><dt>First shortage</dt><dd>{selectedCommunity.time_to_shortage_hours == null ? 'None in horizon' : `+${number(selectedCommunity.time_to_shortage_hours)}h`} <small>from start</small></dd></div>
         <div><dt>Recommended aid</dt><dd>{number(selectedCommunity.allocated_units)} <small>rations</small></dd></div>

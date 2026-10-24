@@ -46,7 +46,12 @@ test('real API contract, stale requests, recoverable errors, and unavailable Gem
 
 test('initial backend failure shows no invented results and can retry', async ({ page }) => {
   let unavailable = true
-  await page.route('**/api/simulate', (route) => unavailable ? route.fulfill({ status: 503 }) : route.fulfill({ json: simulateMock(route.request().postDataJSON()) }))
+  await page.route('**/api/simulate', (route) => {
+    if (unavailable) return route.fulfill({ status: 503 })
+    const response = simulateMock(route.request().postDataJSON())
+    response.communities[0].arrival_hour = null
+    return route.fulfill({ json: response })
+  })
   await page.route('**/api/compare', (route) => route.fulfill({ json: compareMock(route.request().postDataJSON()) }))
   await page.goto('/')
   await expect(page.getByRole('alert')).toContainText('No results are available.')
@@ -55,4 +60,6 @@ test('initial backend failure shows no invented results and can retry', async ({
   unavailable = false
   await page.getByRole('button', { name: 'Retry', exact: true }).click()
   await expect(page.getByRole('status').first()).toContainText('Showing proportional · 0h')
+  await expect(page.getByText('Not scheduled', { exact: true })).toBeVisible()
+  await expect(page.getByText('Reported inventory', { exact: true })).toBeVisible()
 })

@@ -9,6 +9,7 @@ export interface Scenario {
 
 export interface SimulationRequest {
   scenario_id: string
+  /** Delivery offset from the fixed scenario start; does not shift the horizon. */
   delay_hours: number
   policy: Policy
 }
@@ -19,11 +20,15 @@ export interface Community {
   latitude: number | null
   longitude: number | null
   population: number
+  /** Inventory at the evaluation snapshot (demo: +72h, after deliveries, before demand). */
   inventory_units: number
+  /** First simulated hourly interval with unmet demand, relative to start; not a countdown. */
   time_to_shortage_hours: number | null
+  /** State at the evaluation snapshot, not a summary of cumulative unmet demand. */
   status: CommunityStatus
   allocated_units: number
-  arrival_hour: number
+  /** Planned delivery hour relative to scenario start; null means no planned arrival. */
+  arrival_hour: number | null
   unmet_person_days: number
   projected_demand_units?: number
 }
