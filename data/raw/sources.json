@@ -1,0 +1,53 @@
+{
+  "_note": "Source registry for data/raw/tawila_2025_observations.csv. The build environment could not download the primary PDFs or pages (egress blocked), so the quoted_text values are web-search excerpts. Each one should be checked against the primary document before it is presented as a verified figure.",
+  "sources": {
+    "ohchr_zamzam_2025": {
+      "publisher": "OHCHR",
+      "title": "RSF offensive on Zamzam IDP camp, El Fasher (11-13 April 2025)",
+      "url": "https://www.ohchr.org/sites/default/files/documents/countries/sudan/ohchr-sudan-rapid-support-forces-zamzam-idp-camp-north-darfur-3-days-safe-refuge-offensive-april-terror-1-en.pdf"
+    },
+    "msf_tawila_2025": {
+      "publisher": "Medecins Sans Frontieres",
+      "title": "Sudan's largest displacement camp is under attack / Desperate situation for people fleeing Zamzam camp",
+      "url": "https://www.doctorswithoutborders.org/latest/sudans-largest-displacement-camp-under-attack",
+      "alt_urls": ["https://msf.org/desperate-situation-people-fleeing-zamzam-camp-sudan"]
+    },
+    "iom_dtm_ffa_007": {
+      "publisher": "IOM Displacement Tracking Matrix",
+      "title": "DTM Sudan Focused Flash Alert: Al Fasher (Zamzam IDP Camp), North Darfur (Update 007)",
+      "url": "https://dtm.iom.int/reports/dtm-sudan-focused-flash-alert-al-fasher-zamzam-idp-camp-north-darfur-update-007"
+    },
+    "acaps_zamzam_2025": {
+      "publisher": "ACAPS (citing IOM DTM)",
+      "title": "Sudan: Displacement from Zamzam Camp (29 April 2025)",
+      "url": "https://www.acaps.org/fileadmin/Data_Product/Main_media/2025029_ACAPS_Sudan_Attack_on_Zamzam_camp_.pdf"
+    },
+    "ocha_flash_3": {
+      "publisher": "OCHA",
+      "title": "Sudan: Displacement from Zamzam camp, North Darfur State - Flash Update No. 3 (As of 2 May 2025)",
+      "url": "https://www.unocha.org/publications/report/sudan/sudan-displacement-zamzam-camp-north-darfur-state-flash-update-no-3-2-may-2025"
+    },
+    "ocha_tawila_orp_2025": {
+      "publisher": "OCHA (citing IOM DTM 9 July 2025)",
+      "title": "Sudan: Tawila Operational Response Plan (ORP), August - October 2025",
+      "url": "https://www.unocha.org/publications/report/sudan/sudan-tawila-operational-response-plan-orp-august-october-2025"
+    },
+    "iom_dtm_tawila_snapshot": {
+      "publisher": "IOM Displacement Tracking Matrix",
+      "title": "Displacement and Humanitarian Needs Snapshot: Tawila, North Darfur",
+      "url": "https://dtm.iom.int/sites/g/files/tmzbdl1461/files/reports/DTM%20Sudan%20Displacement%20and%20Humanitarian%20Needs%20Snapshot-%20Tawila.pdf"
+    },
+    "iom_dtm_mobility_20": {
+      "publisher": "IOM Displacement Tracking Matrix",
+      "title": "Sudan Mobility Update (20), 25 August 2025",
+      "url": "https://dtm.iom.int/sites/g/files/tmzbdl1461/files/reports/DTM%20Sudan%20Mobility%20Update%2020.pdf",
+      "used_for": "Revision magnitude: 498,955 vs revised 436,685 IDPs displaced from Zamzam -> log ratio 0.133, used as Monte Carlo population sigma."
+    },
+    "ccaps_tawila_location": {
+      "publisher": "CCAPS Armed Conflict Location (UT Austin)",
+      "title": "Tawila locality point coordinate",
+      "url": "https://strauss.tacc.utexas.edu/ccaps/armedConflictLocation/show/5876279",
+      "used_for": "Approximate Tawila coordinate 13.51573 N, 24.86526 E"
+    }
+  }
+}
