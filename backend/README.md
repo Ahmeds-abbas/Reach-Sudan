@@ -48,13 +48,14 @@ Top-level: `remaining_stock_units` is undispatched depot stock at the end of the
 
 Field semantics in `/api/simulate` `communities[]`:
 
-- `population`: the realised population in the final hour of the horizon.
-- `inventory_units`: stock at the end of the horizon.
+- `population`: the realised population at hour 72 (the snapshot hour).
+- `inventory_units`: stock at hour 72, after that hour's deliveries and consumption.
 - `time_to_shortage_hours`: the first hour with unmet demand, or `null`.
 - `allocated_units`: units delivered over the horizon.
 - `projected_demand_units`: modelled demand over the horizon.
 - `arrival_hour`: the first delivery arrival.
-- `status`: from coverage. `adequate` is at least 95%, `warning` is at least 80%, `critical` is below that.
+- `status`: from coverage over hours 0–72. `adequate` is at least 95%, `warning` is at least 80%, `critical` is below that.
+- `unmet_person_days`, `allocated_units`, `projected_demand_units`: totals over the full 168 hours.
 
 Each community also has a `trajectory` array (every 6 h) with population, inventory, cumulative deliveries and cumulative unmet demand. Hours are always relative to `scenario_start`, and percentages are on a 0–100 scale. Some communities have `latitude`/`longitude` = `null`, because those sites are hypothetical.
 

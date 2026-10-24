@@ -74,7 +74,7 @@ Each observation has an `observation_hour` and an `available_hour`. The conventi
 
 ## Community status
 
-`status` comes from the community's simulated demand coverage over the horizon:
+`status` is reported at the snapshot hour 72. It comes from the community's simulated demand coverage over hours 0–72, including deliveries:
 
 - `adequate`: at least 95%
 - `warning`: 80% to under 95%

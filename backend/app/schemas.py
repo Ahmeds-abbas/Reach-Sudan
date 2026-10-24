@@ -67,8 +67,8 @@ class CommunityResult(BaseModel):
     name: str
     latitude: float | None
     longitude: float | None
-    population: int = Field(description="Realised population in the final hour of the horizon.")
-    inventory_units: float = Field(description="Food units in stock at the end of the horizon.")
+    population: int = Field(description="Realised population at the snapshot hour (72).")
+    inventory_units: float = Field(description="Food units in stock at the snapshot hour (72), after that hour's deliveries and consumption.")
     time_to_shortage_hours: int | None = Field(description="First hour (from scenario start) with unmet demand; null if none.")
     status: Literal["adequate", "warning", "critical"]
     allocated_units: float = Field(description="Food units delivered (arrived) over the horizon.")
@@ -81,6 +81,10 @@ class CommunityResult(BaseModel):
     initial_inventory_units: float | None = None
     demand_person_days: float | None = None
     coverage_pct: float | None = None
+    snapshot_hour: int | None = None
+    snapshot_coverage_pct: float | None = None
+    final_population: int | None = None
+    final_inventory_units: float | None = None
     first_dispatch_hour: int | None = None
     shortage_hours: int | None = None
     data_label: str | None = None
