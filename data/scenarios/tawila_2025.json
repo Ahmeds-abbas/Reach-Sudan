@@ -1,0 +1,96 @@
+{
+  "id": "tawila_2025",
+  "name": "Tawila Displacement Replay",
+  "description": "Historical displacement observations combined with simulated food supply assumptions.",
+  "data_type": "historical_replay",
+  "timezone_offset_hours": 2,
+  "start_time": "2025-04-16T00:00:00+02:00",
+  "horizon_hours": 168,
+  "ration_units_per_person_per_day": 1.0,
+  "observations_file": "raw/tawila_2025_observations.csv",
+  "observation_time_convention": "An observation is timestamped at 12:00 local time on its observed_end date. Event-onset assumptions are timestamped at 00:00 on observed_start.",
+  "availability_convention": "Data published on day D is usable by planners from 00:00 local time on day D+1.",
+  "trajectory_method": "Piecewise-linear interpolation through point estimates (lower bounds are used only for validation), held constant after the last point inside the data. Observations are cumulative stocks, so they are never summed as independent flows.",
+  "groups": {
+    "tawila_new_arrivals": {
+      "label": "People newly displaced from Zamzam into Tawila locality (cumulative, departures assumed zero)",
+      "monte_carlo_sigma": 0.133,
+      "monte_carlo_sigma_source": "abs(ln(498955/436685)) from the IOM DTM revision of the Zamzam displacement total (Mobility Update 20). A rough proxy for count uncertainty."
+    },
+    "tawila_existing_idps": {
+      "label": "IDPs already in Tawila locality before the surge (March 2025 DTM)",
+      "monte_carlo_sigma": 0.05,
+      "monte_carlo_sigma_source": "Assumption"
+    }
+  },
+  "forecast": {
+    "method": "damped_trend",
+    "damping_hours": 48.0,
+    "note": "The planner extrapolates the slope between the last two available observations, damped exponentially. Lower bounds are used as if they were point estimates, because they are the only figures planners had."
+  },
+  "communities": [
+    {
+      "id": "tawila_existing",
+      "name": "Tawila: existing IDP caseload",
+      "group": "tawila_existing_idps",
+      "share": 1.0,
+      "latitude": 13.51573,
+      "longitude": 24.86526,
+      "priority_weight": 1.0,
+      "transit_hours": 4,
+      "initial_inventory_days": 2.0,
+      "delivery_window_local_hours": null,
+      "data_label": "population observed (DTM, March 2025); location is the Tawila locality point; logistics simulated"
+    },
+    {
+      "id": "tawila_site_a",
+      "name": "Reception site A (hypothetical)",
+      "group": "tawila_new_arrivals",
+      "share": 0.45,
+      "latitude": null,
+      "longitude": null,
+      "priority_weight": 1.5,
+      "transit_hours": 6,
+      "initial_inventory_days": 0.0,
+      "delivery_window_local_hours": null,
+      "data_label": "45% of observed Tawila arrivals (split simulated); site and logistics hypothetical"
+    },
+    {
+      "id": "tawila_site_b",
+      "name": "Reception site B (hypothetical)",
+      "group": "tawila_new_arrivals",
+      "share": 0.35,
+      "latitude": null,
+      "longitude": null,
+      "priority_weight": 1.5,
+      "transit_hours": 10,
+      "initial_inventory_days": 0.0,
+      "delivery_window_local_hours": [6, 18],
+      "data_label": "35% of observed Tawila arrivals (split simulated); daylight-only deliveries; hypothetical"
+    },
+    {
+      "id": "tawila_site_c",
+      "name": "Reception site C (hypothetical)",
+      "group": "tawila_new_arrivals",
+      "share": 0.20,
+      "latitude": null,
+      "longitude": null,
+      "priority_weight": 1.5,
+      "transit_hours": 16,
+      "initial_inventory_days": 0.0,
+      "delivery_window_local_hours": [6, 18],
+      "data_label": "20% of observed Tawila arrivals (split simulated); remote, daylight-only deliveries; hypothetical"
+    }
+  ],
+  "operations": {
+    "_label": "SIMULATED OPERATIONAL ASSUMPTIONS. These are not WFP or partner data.",
+    "depot_initial_stock_units": 2500000,
+    "depot_inflow_units_per_day": 300000,
+    "dispatch_capacity_units_per_day": 480000,
+    "replan_interval_hours": 24,
+    "heuristic_cover_hours": 48,
+    "monte_carlo_transit_delay_mean_hours": 6.0,
+    "monte_carlo_transit_delay_shape": 2.0
+  },
+  "status_thresholds": {"adequate_min_coverage_pct": 95.0, "warning_min_coverage_pct": 80.0}
+}

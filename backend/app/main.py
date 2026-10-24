@@ -1,0 +1,168 @@
+"""FastAPI entry point for The Cost of Waiting backend."""
+
+from __future__ import annotations
+
+import logging
+import os
+import threading
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+
+from . import evaluation
+from .data_loader import get_scenario, load_all
+from .forecasting import forecast_vintages
+from .gemini import explain
+from .schemas import (
+    CompareRequest,
+    CompareResponse,
+    DelayCurveResponse,
+    ExplainRequest,
+    ExplainResponse,
+    HealthResponse,
+    InformationMode,
+    MonteCarloRequest,
+    PolicyName,
+    ScenariosResponse,
+    SimulateRequest,
+    SimulateResponse,
+)
+
+log = logging.getLogger("cost_of_waiting")
+
+DEFAULT_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
+
+
+def _warm_cache() -> None:
+    """Precompute every delay for every policy so slider moves hit the cache."""
+    for sid in load_all():
+        for policy in evaluation.POLICIES:
+            try:
+                evaluation.delay_curve(sid, policy)
+            except Exception:  # pragma: no cover - warming is best effort
+                log.exception("cache warm failed for %s/%s", sid, policy)
+    log.info("cache warm complete")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    load_all()  # fail fast on invalid data
+    if os.getenv("WARM_CACHE", "1") == "1":
+        threading.Thread(target=_warm_cache, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="The Cost of Waiting API", version="0.1.0", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in os.getenv("ALLOWED_ORIGINS", DEFAULT_ORIGINS).split(",") if o.strip()],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
+)
+
+
+def _scenario_or_404(scenario_id: str):
+    try:
+        return get_scenario(scenario_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail=f"Unknown scenario_id '{scenario_id}'") from None
+
+
+@app.get("/health", response_model=HealthResponse)
+@app.get("/api/health", response_model=HealthResponse, include_in_schema=False)
+def health() -> dict:
+    return {"status": "ok"}
+
+
+@app.get("/api/scenarios", response_model=ScenariosResponse)
+def scenarios() -> dict:
+    return {
+        "scenarios": [
+            {
+                "id": s.id,
+                "name": s.name,
+                "description": s.description,
+                "data_type": s.data_type,
+                "horizon_hours": s.horizon,
+                "start_time": s.start_time.isoformat(),
+                "community_count": s.n,
+            }
+            for s in load_all().values()
+        ]
+    }
+
+
+@app.post("/api/simulate", response_model=SimulateResponse)
+def simulate(req: SimulateRequest) -> dict:
+    _scenario_or_404(req.scenario_id)
+    return evaluation.simulate_payload(req.scenario_id, req.delay_hours, req.policy.value, req.information_mode.value)
+
+
+@app.post("/api/compare", response_model=CompareResponse)
+def compare(req: CompareRequest) -> dict:
+    _scenario_or_404(req.scenario_id)
+    return evaluation.compare_payload(req.scenario_id, req.delay_hours, req.information_mode.value)
+
+
+@app.post("/api/explain", response_model=ExplainResponse)
+def explain_endpoint(req: ExplainRequest) -> dict:
+    _scenario_or_404(req.scenario_id)
+    return explain(req.scenario_id, req.delay_hours, req.policy.value)
+
+
+@app.get("/api/delay-curve", response_model=DelayCurveResponse)
+def delay_curve(
+    scenario_id: str = Query(..., pattern=r"^[a-z0-9_]{1,64}$"),
+    policy: PolicyName = PolicyName.optimized,
+    information_mode: InformationMode = InformationMode.decision_time,
+) -> dict:
+    _scenario_or_404(scenario_id)
+    rows = evaluation.delay_curve(scenario_id, policy.value, information_mode.value)
+    points = []
+    for k, (d, unmet, cov) in enumerate(rows):
+        marginal = rows[k + 1][1] - unmet if k + 1 < len(rows) else unmet - rows[k - 1][1]
+        points.append(
+            {"delay_hours": d, "total_unmet_person_days": round(unmet, 1), "demand_coverage_pct": round(cov, 2),
+             "marginal_delay_cost_per_hour": round(marginal, 1)}
+        )
+    return {"scenario_id": scenario_id, "policy": policy, "information_mode": information_mode, "points": points}
+
+
+@app.post("/api/montecarlo")
+def montecarlo(req: MonteCarloRequest) -> dict:
+    _scenario_or_404(req.scenario_id)
+    return evaluation.monte_carlo(req.scenario_id, req.delay_hours, [p.value for p in req.policies], req.n_samples, req.seed)
+
+
+@app.get("/api/scenarios/{scenario_id}/provenance")
+def provenance(scenario_id: str) -> dict:
+    """Observed data, sources and simulated assumptions, kept apart."""
+    scn = _scenario_or_404(scenario_id)
+    return {
+        "scenario_id": scn.id,
+        "data_type": scn.data_type,
+        "observations": [
+            {
+                "id": o.id, "group": o.group, "value": o.value, "value_type": o.value_type,
+                "observed_start": o.observed_start, "observed_end": o.observed_end,
+                "publication_date": o.publication_date, "observation_hour": o.hour,
+                "available_to_planners_from_hour": o.available_hour, "source_id": o.source_id,
+                "quoted_text": o.quoted_text, "derivation": o.derivation, "verification_status": o.verification_status,
+            }
+            for o in scn.observations
+        ],
+        "conventions": {k: scn.raw.get(k) for k in ("observation_time_convention", "availability_convention", "trajectory_method")},
+        "groups": scn.groups,
+        "communities": [c.__dict__ for c in scn.communities],
+        "simulated_operations": scn.operations,
+        "forecast": scn.forecast,
+        "validation_warnings": scn.validation_warnings,
+    }
+
+
+@app.get("/api/scenarios/{scenario_id}/forecasts")
+def forecasts(scenario_id: str) -> dict:
+    """Decision-time forecast vintages compared with the realised trajectory."""
+    scn = _scenario_or_404(scenario_id)
+    return {"scenario_id": scn.id, "vintages": forecast_vintages(scn)}

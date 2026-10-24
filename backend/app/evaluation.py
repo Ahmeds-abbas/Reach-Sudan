@@ -1,0 +1,310 @@
+"""Metrics, the cost-of-delay engine, policy comparison and Monte Carlo evaluation.
+
+All three policies are evaluated by the same simulator, with the same supply,
+capacity, delivery windows, delay and information.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+import numpy as np
+
+from .allocation import OptimizedPolicy
+from .baselines import GreedyUrgencyPolicy, ProportionalPolicy
+from .data_loader import Scenario, get_scenario
+from .forecasting import DECISION_TIME, PERFECT, forecast_population
+from .simulation import SimulationResult, roll_inventory, simulate
+
+MAX_DELAY_HOURS = 72
+POLICIES = {
+    "proportional": ProportionalPolicy,
+    "greedy": GreedyUrgencyPolicy,
+    "optimized": OptimizedPolicy,
+}
+
+
+def make_policy(name: str):
+    return POLICIES[name]()
+
+
+@lru_cache(maxsize=2048)
+def run(scenario_id: str, policy: str, delay_hours: int, mode: str = DECISION_TIME) -> SimulationResult:
+    """Deterministic, cached simulation. Results are reproducible (no randomness)."""
+    if not 0 <= delay_hours <= MAX_DELAY_HOURS + 1:
+        raise ValueError("delay_hours out of range")
+    scn = get_scenario(scenario_id)
+    pol = make_policy(policy)
+    res = simulate(scn, pol, delay_hours, mode)
+    if isinstance(pol, OptimizedPolicy):
+        res.extras["lp_solves"] = pol.solves
+    return res
+
+
+def marginal_delay_cost(scenario_id: str, policy: str, delay_hours: int, mode: str = DECISION_TIME) -> tuple[float, str]:
+    """One-hour finite difference of total unmet person-days.
+
+    Forward difference cost(d+1) - cost(d) for d < 72. At d = 72 we use the
+    backward difference cost(72) - cost(71), so the slider never asks for a delay
+    outside 0..72.
+    """
+    if delay_hours < MAX_DELAY_HOURS:
+        hi, lo, conv = delay_hours + 1, delay_hours, "forward"
+    else:
+        hi, lo, conv = delay_hours, delay_hours - 1, "backward"
+    return run(scenario_id, policy, hi, mode).total_unmet - run(scenario_id, policy, lo, mode).total_unmet, conv
+
+
+def community_status(coverage_pct: float, thresholds: dict) -> str:
+    if coverage_pct >= thresholds["adequate_min_coverage_pct"]:
+        return "adequate"
+    if coverage_pct >= thresholds["warning_min_coverage_pct"]:
+        return "warning"
+    return "critical"
+
+
+def community_metrics(scn: Scenario, res: SimulationResult, trajectory_step: int = 6) -> list[dict]:
+    out = []
+    H = scn.horizon
+    for i, c in enumerate(scn.communities):
+        demand = float(res.demand[i].sum())
+        unmet = float(res.unmet[i].sum())
+        coverage = 100.0 if demand <= 0 else 100.0 * (1 - unmet / demand)
+        short = np.nonzero(res.unmet[i] > 1e-6)[0]
+        arrived = np.nonzero(res.arrivals[i] > 1e-6)[0]
+        dispatched = np.nonzero(res.dispatch[i] > 1e-6)[0]
+        hours = list(range(0, H, trajectory_step)) + ([H - 1] if (H - 1) % trajectory_step else [])
+        cum_unmet = np.cumsum(res.unmet[i])
+        cum_arr = np.cumsum(res.arrivals[i])
+        out.append(
+            {
+                "id": c.id,
+                "name": c.name,
+                "latitude": c.latitude,
+                "longitude": c.longitude,
+                "population": int(round(res.population[i, H - 1])),
+                "inventory_units": round(float(res.inventory[i, H - 1]), 1),
+                "time_to_shortage_hours": int(short[0]) if short.size else None,
+                "status": community_status(coverage, scn.thresholds),
+                "allocated_units": round(float(res.arrivals[i].sum()), 1),
+                "arrival_hour": int(arrived[0]) if arrived.size else None,
+                "unmet_person_days": round(unmet, 1),
+                "projected_demand_units": round(demand, 1),
+                # optional fields
+                "priority_weight": c.weight,
+                "transit_hours": int(c.transit_hours),
+                "initial_population": int(round(res.population[i, 0])),
+                "initial_inventory_units": round(float(scn.initial_inventory[i]), 1),
+                "demand_person_days": round(demand, 1),
+                "coverage_pct": round(coverage, 2),
+                "first_dispatch_hour": int(dispatched[0]) if dispatched.size else None,
+                "shortage_hours": int((res.unmet[i] > 1e-6).sum()),
+                "data_label": c.data_label,
+                "trajectory": [
+                    {
+                        "hour": h,
+                        "population": round(float(res.population[i, h]), 1),
+                        "demand_units": round(float(res.demand[i, h]), 2),
+                        "inventory_units": round(float(res.inventory[i, h]), 1),
+                        "cumulative_delivered_units": round(float(cum_arr[h]), 1),
+                        "cumulative_unmet_person_days": round(float(cum_unmet[h]), 1),
+                    }
+                    for h in hours
+                ],
+            }
+        )
+    return out
+
+
+def diagnostics(scn: Scenario, res: SimulationResult) -> dict:
+    """Which constraints bind? Every number here is computed from the simulation."""
+    d = res.delay_hours
+    after = slice(d, scn.horizon)
+    disp_total = res.dispatch.sum(axis=0)
+    cap_bound = disp_total[after] >= scn.capacity[after] * 0.999
+    depot_empty = res.depot_stock[after] < 1.0
+    fc = forecast_population(scn, d, res.mode).sum(axis=0)
+    real = res.population.sum(axis=0)
+    return {
+        "dispatch_hours_available": int(scn.horizon - d),
+        "capacity_binding_share_pct": round(100.0 * float(cap_bound.mean()) if cap_bound.size else 0.0, 1),
+        "depot_empty_share_pct": round(100.0 * float(depot_empty.mean()) if depot_empty.size else 0.0, 1),
+        "total_dispatched_units": round(float(res.dispatch.sum()), 1),
+        "total_delivered_units": round(float(res.arrivals.sum()), 1),
+        "depot_stock_end_units": round(float(res.depot_stock[-1]), 1),
+        "inventory_end_units": round(float(res.inventory[:, -1].sum()), 1),
+        "total_supply_available_units": round(
+            float(scn.depot_initial_stock + scn.depot_inflow.sum() + scn.initial_inventory.sum()), 1
+        ),
+        "forecast_population_at_first_decision": round(float(fc[min(d, scn.horizon - 1)]), 0),
+        "realised_population_at_first_decision": round(float(real[min(d, scn.horizon - 1)]), 0),
+        "first_decision_forecast_population_at_horizon_end": round(float(fc[-1]), 0),
+        "realised_population_at_horizon_end": round(float(real[-1]), 0),
+    }
+
+
+def simulate_payload(scenario_id: str, delay_hours: int, policy: str, mode: str = DECISION_TIME) -> dict:
+    scn = get_scenario(scenario_id)
+    res = run(scenario_id, policy, delay_hours, mode)
+    marginal, convention = marginal_delay_cost(scenario_id, policy, delay_hours, mode)
+    return {
+        "scenario_id": scenario_id,
+        "delay_hours": delay_hours,
+        "policy": policy,
+        "total_unmet_person_days": round(res.total_unmet, 1),
+        "marginal_delay_cost_per_hour": round(marginal, 1),
+        "demand_coverage_pct": round(res.coverage_pct, 2),
+        "remaining_stock_units": round(float(res.depot_stock[-1]), 1),
+        "horizon_hours": scn.horizon,
+        "communities": community_metrics(scn, res),
+        "information_mode": mode,
+        "weighted_unmet_person_days": round(res.weighted_unmet, 1),
+        "total_demand_person_days": round(res.total_demand, 1),
+        "marginal_delay_convention": convention,
+        "time_step_hours": 1,
+        "scenario_start": scn.start_time.isoformat(),
+        "diagnostics": diagnostics(scn, res),
+        "status_thresholds": scn.thresholds,
+        "data_type": scn.data_type,
+    }
+
+
+def compare_payload(scenario_id: str, delay_hours: int, mode: str = DECISION_TIME) -> dict:
+    strategies = []
+    for name in POLICIES:
+        res = run(scenario_id, name, delay_hours, mode)
+        marginal, _ = marginal_delay_cost(scenario_id, name, delay_hours, mode)
+        strategies.append(
+            {
+                "policy": name,
+                "total_unmet_person_days": round(res.total_unmet, 1),
+                "demand_coverage_pct": round(res.coverage_pct, 2),
+                "weighted_unmet_person_days": round(res.weighted_unmet, 1),
+                "marginal_delay_cost_per_hour": round(marginal, 1),
+            }
+        )
+    bench = run(scenario_id, "optimized", delay_hours, PERFECT)
+    return {
+        "scenario_id": scenario_id,
+        "delay_hours": delay_hours,
+        "information_mode": mode,
+        "strategies": strategies,
+        "perfect_information_benchmark": {
+            "label": "Hindsight lower bound: the LP given the realised demand. Not achievable in practice.",
+            "total_unmet_person_days": round(bench.total_unmet, 1),
+            "demand_coverage_pct": round(bench.coverage_pct, 2),
+            "weighted_unmet_person_days": round(bench.weighted_unmet, 1),
+        },
+    }
+
+
+@lru_cache(maxsize=64)
+def delay_curve(scenario_id: str, policy: str, mode: str = DECISION_TIME) -> tuple[tuple[int, float, float], ...]:
+    rows = []
+    for d in range(MAX_DELAY_HOURS + 1):
+        r = run(scenario_id, policy, d, mode)
+        rows.append((d, r.total_unmet, r.coverage_pct))
+    return tuple(rows)
+
+
+# ---------------------------------------------------------------- Monte Carlo
+
+
+def _next_open(open_mask: np.ndarray) -> np.ndarray:
+    """next_open[i, h] = first hour >= h with open delivery window (H if none)."""
+    n, H = open_mask.shape
+    out = np.full((n, H + 1), H, dtype=int)
+    for h in range(H - 1, -1, -1):
+        out[:, h] = np.where(open_mask[:, h], h, out[:, h + 1])
+    return out
+
+
+def monte_carlo(scenario_id: str, delay_hours: int, policies: list[str], n_samples: int = 500, seed: int = 42, mode: str = DECISION_TIME) -> dict:
+    """Evaluate each policy's deterministic dispatch plan (open loop) under sampled uncertainty.
+
+    Uncertainty sources (common random numbers across policies):
+    * population: each group's realised trajectory times exp(sigma * Z), Z ~ N(0, 1)
+      (median-unbiased; sigma per group from the scenario file);
+    * transit: each (community, dispatch day) gets extra hours ~ Gamma(k, mean/k),
+      rounded to whole hours. Late convoys wait for the next delivery window,
+      and a convoy arriving after the horizon is not delivered.
+
+    This evaluates plans under uncertainty. It is not robust or stochastic
+    optimisation, because the plans were not optimised against these scenarios.
+    """
+    scn = get_scenario(scenario_id)
+    n, H = scn.n, scn.horizon
+    ops = scn.operations
+    rng = np.random.default_rng(seed)
+    groups = list(scn.group_population)
+    sigma = np.array([float(scn.groups[g].get("monte_carlo_sigma", 0.0)) for g in groups])
+    z = rng.standard_normal((n_samples, len(groups)))
+    group_mult = np.exp(z * sigma)
+    gidx = np.array([groups.index(c.group) for c in scn.communities])
+    mult = group_mult[:, gidx]  # (S, n)
+    n_days = (H + 23) // 24
+    k = float(ops.get("monte_carlo_transit_delay_shape", 2.0))
+    mean = float(ops.get("monte_carlo_transit_delay_mean_hours", 0.0))
+    extra = np.rint(rng.gamma(k, mean / k, size=(n_samples, n, n_days))).astype(int) if mean > 0 else np.zeros((n_samples, n, n_days), dtype=int)
+    demand = scn.demand[None, :, :] * mult[:, :, None]
+    next_open = _next_open(scn.arrival_open)
+    sample_idx = np.arange(n_samples)
+
+    results = []
+    for name in policies:
+        det = run(scenario_id, name, delay_hours, mode)
+        arrivals = np.zeros((n_samples, n, H))
+        for i in range(n):
+            for s in np.nonzero(det.dispatch[i] > 1e-9)[0]:
+                arr = np.minimum(s + scn.transit[i] + extra[:, i, s // 24], H)
+                arr = next_open[i, arr]
+                ok = arr < H
+                np.add.at(arrivals, (sample_idx[ok], i, arr[ok]), det.dispatch[i, s])
+        init = np.broadcast_to(scn.initial_inventory, (n_samples, n))
+        _, unmet = roll_inventory(init, arrivals, demand)
+        per_comm_unmet = unmet.sum(axis=2)
+        per_comm_dem = demand.sum(axis=2)
+        totals = per_comm_unmet.sum(axis=1)
+        weighted = (per_comm_unmet * scn.weights).sum(axis=1)
+        cov = 100.0 * (1 - per_comm_unmet / np.maximum(per_comm_dem, 1e-12))
+        critical = cov < scn.thresholds["warning_min_coverage_pct"]
+        worst = np.sort(totals)[-max(1, int(np.ceil(0.05 * n_samples))):]
+        results.append(
+            {
+                "policy": name,
+                "deterministic_unmet_person_days": round(det.total_unmet, 1),
+                "mean_unmet_person_days": round(float(totals.mean()), 1),
+                "std_unmet_person_days": round(float(totals.std(ddof=1)) if n_samples > 1 else 0.0, 1),
+                "p5_unmet_person_days": round(float(np.percentile(totals, 5)), 1),
+                "p50_unmet_person_days": round(float(np.percentile(totals, 50)), 1),
+                "p95_unmet_person_days": round(float(np.percentile(totals, 95)), 1),
+                "cvar95_unmet_person_days": round(float(worst.mean()), 1),
+                "mean_weighted_unmet_person_days": round(float(weighted.mean()), 1),
+                "mean_demand_coverage_pct": round(float(100 * (1 - totals / demand.sum(axis=(1, 2))).mean()), 2),
+                "prob_any_community_critical": round(float(critical.any(axis=1).mean()), 4),
+                "communities": [
+                    {
+                        "id": c.id,
+                        "mean_unmet_person_days": round(float(per_comm_unmet[:, i].mean()), 1),
+                        "p95_unmet_person_days": round(float(np.percentile(per_comm_unmet[:, i], 95)), 1),
+                        "prob_critical": round(float(critical[:, i].mean()), 4),
+                    }
+                    for i, c in enumerate(scn.communities)
+                ],
+            }
+        )
+    return {
+        "scenario_id": scenario_id,
+        "delay_hours": delay_hours,
+        "n_samples": n_samples,
+        "seed": seed,
+        "information_mode": mode,
+        "method": "Open-loop evaluation of each policy's deterministic dispatch plan under sampled population "
+        "and transit-delay uncertainty, with common random numbers across policies. This is not robust optimisation.",
+        "assumptions": {
+            "population_sigma_by_group": {g: float(s) for g, s in zip(groups, sigma)},
+            "transit_delay_mean_hours": mean,
+            "transit_delay_gamma_shape": k,
+        },
+        "results": results,
+    }
