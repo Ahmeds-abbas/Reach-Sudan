@@ -1,0 +1,28 @@
+import { BarChart3 } from 'lucide-react'
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import type { CompareResponse, Policy } from '../../types/api'
+import { number, policies } from '../Dashboard/format'
+import { isDemoMode } from '../../services/api'
+
+const colors: Record<Policy, string> = { proportional: '#7d99b1', greedy: '#cbb68e', optimized: '#73bfa8' }
+
+export function PolicyComparison({ comparison, delay }: { comparison: CompareResponse | null; delay: number }) {
+  const data = comparison?.strategies.map((s) => ({ ...s, name: policies[s.policy] })) ?? []
+  return <section className="panel comparison-panel" id="comparison" aria-labelledby="comparison-title">
+    <div className="panel-heading"><div><span className="eyebrow"><BarChart3 size={14} /> STRATEGY COMPARISON</span><h2 id="comparison-title">Three approaches. One supply budget.</h2></div><span className="small-badge">+{delay}h delay</span></div>
+    <p className="helper chart-caption">Cumulative unmet assistance · person-days · lower is better</p>
+    <div className="comparison-chart" aria-label="Bar chart comparing unmet person-days by allocation policy">
+      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+        <BarChart data={data} layout="vertical" margin={{ top: 8, right: 20, left: 0, bottom: 0 }} accessibilityLayer>
+          <CartesianGrid stroke="#29353f" horizontal={false} strokeDasharray="3 4" />
+          <XAxis type="number" tick={{ fill: '#8e9da9', fontSize: 11 }} tickFormatter={(value: number) => `${Math.round(value / 1000)}k`} axisLine={false} tickLine={false} />
+          <YAxis type="category" dataKey="name" width={112} tick={{ fill: '#c8d0d7', fontSize: 11 }} axisLine={false} tickLine={false} />
+          <Tooltip cursor={{ fill: '#ffffff05' }} contentStyle={{ background: '#18232d', border: '1px solid #3a4956', borderRadius: 8, color: '#eef0ee' }} formatter={(value) => [`${number(Number(value))} person-days`, 'Unmet assistance']} />
+          <Bar dataKey="total_unmet_person_days" barSize={22} radius={[0, 4, 4, 0]} isAnimationActive={false}>{data.map((s) => <Cell key={s.policy} fill={colors[s.policy]} />)}</Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+    <div className="strategy-values">{data.map((s) => <div key={s.policy}><span><i style={{ background: colors[s.policy] }} />{s.name}</span><strong>{number(s.total_unmet_person_days)} <small>person-days</small></strong><small>{s.demand_coverage_pct.toFixed(1)}% demand covered</small></div>)}</div>
+    <p className="panel-footnote">{isDemoMode ? 'The optimized policy is a fixed demo recipe. ' : ''}Outcomes depend on the assumptions; no strategy is guaranteed to win.</p>
+  </section>
+}
