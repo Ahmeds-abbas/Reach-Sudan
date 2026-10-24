@@ -91,6 +91,8 @@ Genuine invariants, tested in `tests/test_overrides.py`:
 
 Outcomes under **decision-time** information are not guaranteed to be monotone in the parameters, because decisions depend on forecasts.
 
+**Faster-data counterfactual (`information_lead_hours`).** Each report becomes available up to N hours sooner, but never before its observation time. Report values are unchanged. Because the DTM 17 April report was observed at hour 36 and published at hour 48, a 12-hour lead is the most that report can gain. At 24 h delay this cuts the optimizer's unmet need by 12%, more than 12 h earlier delivery (6%) and more than 20% extra food or trucks (0%). At 48 h delay it slightly *increases* unmet need, because the damped-trend forecaster reacts to the extra report. The value of information depends on how it is used.
+
 **Observed limitation (scarce supply).** With half the baseline food and decision-time information, the optimizer leaves about 182,000 units stranded at reception sites. After DTM's 17 April count the damped-trend forecast overshoots, and the LP commits scarce food to match it. Greedy only covers 48 hours ahead and is less exposed. We tested capping how far ahead the LP commits (48–120 hours); it made the optimizer worse in 7 of 8 test cases, so we did not adopt it. With perfect information the optimizer is best in every case. The weakness is in the forecast, not the optimization.
 
 ## Monte Carlo (`/api/montecarlo`)

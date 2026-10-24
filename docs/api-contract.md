@@ -460,3 +460,32 @@ The request adds optional `overrides` and `question` (at most 300 characters, e.
   - `gemini_not_configured`
   - `gemini_failed`
   - `gemini_empty`
+
+### Stage 4: comparison, uncertainty, briefing, demo
+
+**`POST /api/scenario-compare`** compares two parameter sets with the same policy and horizon:
+```json
+{"scenario_id": "tawila_2025", "policy": "optimized",
+ "a": {"label": "36 h delay, current trucks", "delay_hours": 36},
+ "b": {"label": "12 h delay, 20% more trucks", "delay_hours": 12, "overrides": {"transport_capacity_multiplier": 1.2}}}
+```
+It returns `a` and `b`, each with `effective_parameters`, totals, coverage and per-community results. It also returns:
+- `difference`: `unmet_person_days_b_minus_a`, `pct_change_b_vs_a`, coverage points, and per-community deltas with the status in each scenario;
+- `headline`.
+
+Each side equals an ordinary `/api/simulate` call with the same parameters.
+
+**`POST /api/montecarlo`** accepts `overrides`. Per policy it returns:
+- `p10`, `p50`, `p90` (plus `p5` and `p95`), `cvar95`, and `histogram_counts`;
+- at the top level, the shared `histogram_bin_edges`, `seed`, `assumptions`, `interval_note` ("not calibrated confidence intervals") and `scope` ("selected delay and parameters only").
+
+It costs about 0.1 s for 500 samples.
+
+**`POST /api/briefing`** builds an export-ready briefing. Request: `{scenario_id, delay_hours, policy, overrides?, include_uncertainty: true, n_samples: 50–500 (default 200), seed}`. The response contains:
+- `confirmed_parameters`, `strategy`, `results`, `key_community_outcomes`;
+- `policy_comparison`, `impact_summary`, `perfect_information_benchmark`;
+- `interventions`, `uncertainty`;
+- `data_labels` (historical / interpolated / hypothetical / simulated), `observations` (with verification status), `sources` and `disclaimers`;
+- **`markdown`**, a ready-to-download rendering.
+
+**`GET /api/demo`** returns the guided demo: five ready-made requests (`steps`), plus `computed_highlights` calculated live by the engine. It is deterministic. See `docs/demo.md`.

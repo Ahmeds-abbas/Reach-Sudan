@@ -142,6 +142,29 @@ class MonteCarloRequest(BaseModel):
     overrides: ScenarioOverrides | None = None
 
 
+class ScenarioSpec(BaseModel):
+    label: str = Field("Scenario", min_length=1, max_length=60)
+    delay_hours: int = DelayHours
+    overrides: ScenarioOverrides | None = None
+
+
+class ScenarioCompareRequest(BaseModel):
+    scenario_id: str = ScenarioId
+    policy: PolicyName = PolicyName.optimized
+    a: ScenarioSpec
+    b: ScenarioSpec
+
+
+class BriefingRequest(BaseModel):
+    scenario_id: str = ScenarioId
+    delay_hours: int = DelayHours
+    policy: PolicyName = PolicyName.optimized
+    overrides: ScenarioOverrides | None = None
+    include_uncertainty: bool = True
+    n_samples: int = Field(200, ge=50, le=500)
+    seed: int = Field(42, ge=0, le=2**32 - 1)
+
+
 class DelayCurveRequest(BaseModel):
     scenario_id: str = ScenarioId
     policy: PolicyName = PolicyName.optimized

@@ -429,6 +429,7 @@ def monte_carlo(
         "histogram_bin_edges": [round(float(e), 1) for e in edges],
         "interval_note": "Percentiles describe the spread of simulated outcomes under the assumed distributions. "
         "They are not calibrated confidence intervals.",
+        "scope": "Uncertainty is evaluated at the selected delay and parameters only, not across the whole delay curve.",
         "effective_parameters": effective_parameters(scenario_id, params, delay_hours, None),
         "results": results,
     }

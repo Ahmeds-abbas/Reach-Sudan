@@ -21,11 +21,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import evaluation
 from .data_loader import get_scenario, load_all
 from .forecasting import forecast_vintages
+from .briefing import briefing, compare_scenarios, demo_config
 from .gemini import explain
 from .interventions import evaluate_interventions
 from .scenario_params import BASELINE, Params, effective_parameters, resolve
 from .scenario_parser import parse_scenario
 from .schemas import (
+    BriefingRequest,
     CompareRequest,
     CompareResponse,
     DelayCurveRequest,
@@ -39,6 +41,7 @@ from .schemas import (
     ParseScenarioRequest,
     ParseScenarioResponse,
     PolicyName,
+    ScenarioCompareRequest,
     ScenariosResponse,
     SimulateRequest,
     SimulateResponse,
@@ -213,6 +216,27 @@ def gemini_status() -> dict:
         "model": os.getenv("GEMINI_MODEL", "gemini-flash-latest"),
         "fallbacks": "Explanations fall back to a template; scenario parsing falls back to a rule-based parser.",
     }
+
+
+@app.post("/api/scenario-compare")
+def scenario_compare(req: ScenarioCompareRequest) -> dict:
+    """Two sets of operational parameters, same policy and horizon, side by side."""
+    a = {"label": req.a.label, "delay_hours": req.a.delay_hours, "params": _params(req.scenario_id, req.a.overrides)}
+    b = {"label": req.b.label, "delay_hours": req.b.delay_hours, "params": _params(req.scenario_id, req.b.overrides)}
+    return compare_scenarios(req.scenario_id, req.policy.value, a, b)
+
+
+@app.post("/api/briefing")
+def briefing_endpoint(req: BriefingRequest) -> dict:
+    """Export-ready operational briefing (structured JSON plus a Markdown rendering)."""
+    params = _params(req.scenario_id, req.overrides)
+    return briefing(req.scenario_id, req.delay_hours, req.policy.value, params, req.include_uncertainty, req.n_samples, req.seed)
+
+
+@app.get("/api/demo")
+def demo() -> dict:
+    """Guided demo configuration with key numbers computed live by the engine."""
+    return demo_config()
 
 
 @app.get("/api/scenarios/{scenario_id}/provenance")
