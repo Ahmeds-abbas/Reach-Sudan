@@ -42,6 +42,8 @@ class Observation:
     observed_start: str
     observed_end: str
     publication_date: str
+    checked_against: str = ""
+    check_notes: str = ""
 
 
 @dataclass(frozen=True)
@@ -134,6 +136,8 @@ def _load_observations(path: Path, start: datetime) -> list[Observation]:
                     observed_start=row["observed_start"],
                     observed_end=row["observed_end"],
                     publication_date=row["publication_date"],
+                    checked_against=row.get("checked_against", ""),
+                    check_notes=row.get("check_notes", ""),
                 )
             )
     return sorted(obs, key=lambda o: (o.group, o.hour))
