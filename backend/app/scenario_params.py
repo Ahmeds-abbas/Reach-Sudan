@@ -13,6 +13,9 @@ multiplier on the scenario's baseline:
   changes. The historical observation files and the baseline scenario are never
   modified: a variant is a separate copy.
 * transport capacity: the hourly dispatch capacity is scaled.
+* information lead: a counterfactual in which each displacement report becomes
+  available to planners up to N hours sooner, but never before the moment it
+  was observed. Report values are unchanged; only *when* planners can use them.
 
 ``food_supply_units`` (an absolute total in person-day food units over the
 horizon) is converted to the equivalent multiplier, so every downstream
@@ -39,13 +42,15 @@ class Params:
     food_supply_multiplier: float = 1.0
     demand_multiplier: float = 1.0
     transport_capacity_multiplier: float = 1.0
+    information_lead_hours: int = 0
 
-    def key(self) -> tuple[float, float, float]:
+    def key(self) -> tuple:
         """Hashable cache key. Rounding avoids distinct cache entries for float noise."""
         return (
             round(self.food_supply_multiplier, 9),
             round(self.demand_multiplier, 9),
             round(self.transport_capacity_multiplier, 9),
+            int(self.information_lead_hours),
         )
 
     @property
@@ -85,22 +90,27 @@ def resolve(scn: Scenario, overrides: dict | None) -> Params:
         food_supply_multiplier=1.0 if supply_mult is None else float(supply_mult),
         demand_multiplier=float(overrides.get("demand_multiplier") or 1.0),
         transport_capacity_multiplier=float(overrides.get("transport_capacity_multiplier") or 1.0),
+        information_lead_hours=int(overrides.get("information_lead_hours") or 0),
     )
 
 
 @lru_cache(maxsize=128)
-def variant(scenario_id: str, key: tuple[float, float, float] = BASELINE_KEY) -> Scenario:
+def variant(scenario_id: str, key: tuple = BASELINE_KEY) -> Scenario:
     """The scenario with operational overrides applied. The baseline key returns the original object."""
     scn = get_scenario(scenario_id)
     if key == BASELINE_KEY:
         return scn
-    supply, demand, capacity = key
+    supply, demand, capacity, lead = key
+    observations = [
+        dataclasses.replace(o, value=o.value * demand, available_hour=max(o.hour, o.available_hour - lead))
+        for o in scn.observations
+    ]
     return dataclasses.replace(
         scn,
         population=scn.population * demand,
         demand=scn.demand * demand,
         group_population={g: v * demand for g, v in scn.group_population.items()},
-        observations=[dataclasses.replace(o, value=o.value * demand) for o in scn.observations],
+        observations=observations,
         depot_initial_stock=scn.depot_initial_stock * supply,
         depot_inflow=scn.depot_inflow * supply,
         capacity=scn.capacity * capacity,
@@ -124,6 +134,11 @@ def effective_parameters(scenario_id: str, params: Params, delay_hours: int, pol
         )
     if params.transport_capacity_multiplier != 1.0:
         notes.append("Transport capacity differs from the baseline: a hypothetical operational assumption.")
+    if params.information_lead_hours:
+        notes.append(
+            f"Counterfactual: displacement reports reach planners up to {params.information_lead_hours} h sooner "
+            "(never before they were observed). Report values are unchanged."
+        )
     return {
         "delay_hours": delay_hours,
         "policy": policy,
@@ -136,6 +151,7 @@ def effective_parameters(scenario_id: str, params: Params, delay_hours: int, pol
         "transport_capacity_multiplier": round(params.transport_capacity_multiplier, 6),
         "transport_capacity_units_per_day": round(cap * params.transport_capacity_multiplier, 1),
         "baseline_transport_capacity_units_per_day": round(cap, 1),
+        "information_lead_hours": params.information_lead_hours,
         "is_baseline": params.is_baseline,
         "notes": notes,
     }

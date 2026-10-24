@@ -383,3 +383,80 @@ Response:
 ### `GET /api/gemini/status`
 
 Returns `{"sdk_installed": true, "api_key_configured": false, "model": "gemini-flash-latest", "fallbacks": "..."}`. It never returns the key.
+
+### `POST /api/interventions`: "What would help most?" (Stage 3)
+
+Each candidate intervention is re-simulated with the same policy and horizon, then compared with the user's own scenario, including any `overrides`. Every number comes from a solver run.
+
+Request (`interventions` is optional; omit it for the four defaults):
+```json
+{"scenario_id": "tawila_2025", "delay_hours": 24, "policy": "optimized",
+ "overrides": {},
+ "interventions": [{"id": "both", "label": "6 h earlier and 10% more trucks",
+                    "delay_change_hours": -6, "transport_capacity_factor": 1.1}]}
+```
+
+Custom intervention fields:
+
+| Field | Range |
+|---|---|
+| `delay_change_hours` | −72 to 72 |
+| `food_supply_factor` | 0.25 to 4 |
+| `transport_capacity_factor` | 0.25 to 4 |
+| `information_lead_change_hours` | 0 to 72 |
+
+You can send up to 6 interventions, and their ids must be unique. Results are clamped to the supported parameter ranges.
+
+The four default interventions:
+
+| id | Meaning |
+|---|---|
+| `earlier_delivery` | Delay − 12 h (never below 0) |
+| `faster_data` | Displacement reports reach planners up to 12 h sooner, never before they were observed |
+| `more_food` | Food supply × 1.2 |
+| `more_transport` | Transport capacity × 1.2 |
+
+Response (actual values at 24 h, baseline parameters):
+```json
+{
+  "baseline": {"total_unmet_person_days": 297052.3, "demand_coverage_pct": 90.37, "effective_parameters": {}, "diagnostics": {}},
+  "interventions": [
+    {"id": "faster_data", "label": "Displacement reports reach planners 12 hours sooner", "rank": 1, "status": "ok",
+     "total_unmet_person_days": 261476.2, "unmet_person_days_reduced": 35576.1, "improvement_pct": 11.98,
+     "weighted_unmet_person_days_reduced": 0, "equivalent_people_fully_fed_for_horizon": 5082,
+     "demand_coverage_pct": 91.5, "parameter_change": {"information_lead_hours": {"from": 0, "to": 12}},
+     "effective_parameters": {}, "tradeoffs": ["..."]}
+  ],
+  "most_effective": "faster_data",
+  "headline": "In this model, 'Displacement reports reach planners 12 hours sooner' avoids the most unmet need: 35,576 person-days (12.0%), equivalent to 5,082 people fed for all 7 days.",
+  "note": "Ranks modelled effectiveness only ... not cost-effectiveness ... not verified real-world impact or lives saved."
+}
+```
+
+- **`status`:** `ok`, `clamped` (limited to a supported range), or `no_change` (the intervention cannot change anything, e.g. earlier delivery when the delay is already 0).
+- **Ordering:** interventions are ranked by `unmet_person_days_reduced`, which can be negative.
+- **`tradeoffs`:** plain statements derived from the computed diagnostics, such as "the depot never ran out, so extra food cannot help".
+
+`information_lead_hours` (0–72) is also accepted in `overrides`, for the "faster data" counterfactual.
+
+### `/api/explain` upgrades (Stage 3)
+
+The request adds optional `overrides` and `question` (at most 300 characters, e.g. "Why does transport matter more than food here?"). The response adds `question` and `grounding_check`.
+
+- **What Gemini receives:** the computed simulation, the policy comparison, `impact_summary`, the intervention ranking and `effective_parameters`.
+- **What it answers, in order:**
+  1. What happened in this simulation
+  2. Which communities face the greatest shortages
+  3. Why the food was allocated this way
+  4. How the chosen strategy compares with the alternatives
+  5. Which constraints limit the response
+  6. The key assumptions and uncertainties
+
+  If a `question` was asked, it answers that first.
+- **Number check:** every number in Gemini's text must match a computed value (within 2% or ordinary rounding). Numbers of 12 or less are allowed.
+- **`grounding_check` values:**
+  - `passed`
+  - `failed: unsupported numbers …`: the text was replaced with the template
+  - `gemini_not_configured`
+  - `gemini_failed`
+  - `gemini_empty`

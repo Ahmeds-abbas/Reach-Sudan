@@ -22,6 +22,7 @@ from . import evaluation
 from .data_loader import get_scenario, load_all
 from .forecasting import forecast_vintages
 from .gemini import explain
+from .interventions import evaluate_interventions
 from .scenario_params import BASELINE, Params, effective_parameters, resolve
 from .scenario_parser import parse_scenario
 from .schemas import (
@@ -33,6 +34,7 @@ from .schemas import (
     ExplainResponse,
     HealthResponse,
     InformationMode,
+    InterventionsRequest,
     MonteCarloRequest,
     ParseScenarioRequest,
     ParseScenarioResponse,
@@ -134,7 +136,15 @@ def compare(req: CompareRequest) -> dict:
 @app.post("/api/explain", response_model=ExplainResponse)
 def explain_endpoint(req: ExplainRequest) -> dict:
     params = _params(req.scenario_id, req.overrides)
-    return explain(req.scenario_id, req.delay_hours, req.policy.value, params)
+    return explain(req.scenario_id, req.delay_hours, req.policy.value, params, req.question)
+
+
+@app.post("/api/interventions")
+def interventions(req: InterventionsRequest) -> dict:
+    """Rank interventions by modelled reduction in unmet person-days (real solver runs; not cost-effectiveness)."""
+    params = _params(req.scenario_id, req.overrides)
+    custom = [i.model_dump() for i in req.interventions] if req.interventions else None
+    return evaluate_interventions(req.scenario_id, req.delay_hours, req.policy.value, params, custom)
 
 
 @app.get("/api/delay-curve", response_model=DelayCurveResponse)

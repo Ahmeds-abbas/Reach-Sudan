@@ -50,6 +50,11 @@ class ScenarioOverrides(BaseModel):
     transport_capacity_multiplier: float | None = Field(
         None, ge=0.25, le=2.0, description="Scales hourly dispatch (transport) capacity."
     )
+    information_lead_hours: int | None = Field(
+        None, ge=0, le=72,
+        description="Counterfactual: displacement reports reach planners up to this many hours sooner "
+        "(never before they were observed).",
+    )
 
     @model_validator(mode="after")
     def _one_supply_form(self):
@@ -70,6 +75,7 @@ class EffectiveParameters(BaseModel):
     transport_capacity_multiplier: float
     transport_capacity_units_per_day: float
     baseline_transport_capacity_units_per_day: float
+    information_lead_hours: int = 0
     is_baseline: bool
     notes: list[str] = []
 
@@ -94,6 +100,37 @@ class ExplainRequest(BaseModel):
     delay_hours: int = DelayHours
     policy: PolicyName
     overrides: ScenarioOverrides | None = None
+    question: str | None = Field(
+        None, max_length=300,
+        description="Optional follow-up question, e.g. 'Why does transport matter more than food here?'",
+    )
+
+
+class InterventionSpec(BaseModel):
+    """A custom intervention, applied relative to the user's scenario."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(..., pattern=r"^[a-z0-9_]{1,40}$")
+    label: str = Field(..., min_length=1, max_length=80)
+    delay_change_hours: int = Field(0, ge=-72, le=72)
+    food_supply_factor: float = Field(1.0, ge=0.25, le=4.0)
+    transport_capacity_factor: float = Field(1.0, ge=0.25, le=4.0)
+    information_lead_change_hours: int = Field(0, ge=0, le=72)
+
+
+class InterventionsRequest(BaseModel):
+    scenario_id: str = ScenarioId
+    delay_hours: int = DelayHours
+    policy: PolicyName = PolicyName.optimized
+    overrides: ScenarioOverrides | None = None
+    interventions: list[InterventionSpec] | None = Field(None, min_length=1, max_length=6)
+
+    @model_validator(mode="after")
+    def _unique_ids(self):
+        if self.interventions and len({i.id for i in self.interventions}) != len(self.interventions):
+            raise ValueError("Intervention ids must be unique.")
+        return self
 
 
 class MonteCarloRequest(BaseModel):
@@ -240,6 +277,10 @@ class ExplainResponse(BaseModel):
     source: Literal["gemini", "fallback", "demo"]
     model: str | None = None
     grounding: dict | None = None
+    question: str | None = None
+    grounding_check: str | None = Field(
+        None, description="'passed' when every number in a Gemini answer matches a computed value; otherwise why Gemini was not used."
+    )
 
 
 class HealthResponse(BaseModel):
