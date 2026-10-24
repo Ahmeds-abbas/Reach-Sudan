@@ -1,14 +1,17 @@
 import { ArrowRight, MessageSquareText } from 'lucide-react'
 import { isDemoMode } from '../../services/api'
-import type { ExplainResponse } from '../../types/api'
+import type { ExplainResponse, SimulationResponse } from '../../types/api'
+import { number } from '../Dashboard/format'
 
-interface Props { explanation: ExplainResponse | null; pending: boolean; explaining: boolean; error: string | null; policy: string; onExplain: () => void }
+interface Props { explanation: ExplainResponse | null; pending: boolean; explaining: boolean; error: string | null; policy: string; onExplain: () => void; result?: SimulationResponse | null }
 
-export function ExplanationPanel({ explanation, pending, explaining, error, policy, onExplain }: Props) {
-  return <section className="panel explanation-panel" aria-labelledby="explain-title">
-    <div className="explain-heading"><span className="gemini-icon"><MessageSquareText size={21} /></span><div><span className="eyebrow">BEHIND THE NUMBERS</span><h2 id="explain-title">Why this allocation?</h2></div></div>
+export function ExplanationPanel({ explanation, pending, explaining, error, policy, onExplain, result }: Props) {
+  return <section className="panel explanation-panel" id="understanding-results" aria-labelledby="explain-title">
+    <div className="explain-heading"><span className="gemini-icon"><MessageSquareText size={21} /></span><div><span className="eyebrow">PYTHON CALCULATES. GEMINI EXPLAINS.</span><h2 id="explain-title">Understanding your results</h2></div></div>
+    {result && <p className="explanation-outcome">At {result.delay_hours}h response delay, the calculation shows {number(result.total_unmet_person_days)} unmet person-days and {result.demand_coverage_pct.toFixed(1)}% demand coverage. {pending ? 'These are previous results; review the pending changes before requesting an explanation.' : 'These figures are computed by the model, not by Gemini.'}</p>}
     <p>{error ?? explanation?.explanation ?? `Why do some communities receive aid before others? Read how ${policy.toLowerCase()} weighs available food, delivery times and unmet needs.`}</p>
     {explanation && <span className="small-badge">{explanation.source === 'gemini' ? 'Source: Gemini' : explanation.source === 'demo' ? 'Source: deterministic demo summary' : 'Source: backend fallback'}</span>}
-    <button className="text-button" onClick={onExplain} disabled={pending || explaining}>{explaining ? 'Preparing explanation…' : isDemoMode ? 'Read demo explanation' : 'Explain allocation'}<ArrowRight size={15} /></button>
+    <button className="text-button" onClick={onExplain} disabled={pending || explaining}>{explaining ? 'Preparing explanation…' : isDemoMode ? 'Read demo explanation' : 'Why this decision?'}<ArrowRight size={15} /></button>
+    <details className="explanation-context"><summary>Constraints, assumptions and limits</summary><p>The current calculation uses the Tawila baseline supply, demand and delivery constraints. Community status is evaluated at +72h; cumulative unmet assistance covers 168h. Different inventories and delivery timing can lead to different allocations. Any specific prioritization rationale comes from the backend explanation above, not an inferred frontend narrative.</p><p>Historical context and hypothetical operational assumptions are distinct. Deterministic results do not measure forecast uncertainty; the uncertainty panel evaluates sampled scenarios separately. A fallback explanation is deterministic text, not Gemini output.</p></details>
   </section>
 }

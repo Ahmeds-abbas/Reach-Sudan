@@ -77,5 +77,12 @@ export function useDashboard() {
   }
 
   return { delay, setDelay, policy, setPolicy, result, comparison, explanation, explaining, explanationError,
-    pending, error, explain, retry: () => { cache.current.clear(); setRetry((value) => value + 1) } }
+    pending, error, explain,
+    runScenario: (nextDelay: number, nextPolicy: Policy) => {
+      cache.current.clear()
+      setDelay(nextDelay)
+      setPolicy(nextPolicy)
+      setRetry((value) => value + 1)
+    },
+    retry: () => { cache.current.clear(); setRetry((value) => value + 1) } }
 }

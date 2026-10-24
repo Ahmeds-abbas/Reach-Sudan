@@ -146,3 +146,24 @@ test('preserves cancellation before fetch, during fetch, and during body consump
   expect(result.outcomes).toEqual([true, true, true])
   expect(result.bodyError).toBe('connection')
 })
+
+test('Monte Carlo validates percentile ordering and request identity without relabelling the range', async ({ page }) => {
+  const query = { scenario_id: 'tawila_2025', delay_hours: 24, policies: ['proportional', 'greedy', 'optimized'], n_samples: 10, seed: 42 }
+  const valid = { ...query, information_mode: 'decision_time', method: 'Test fixture only.', results: query.policies.map((policy) => ({ policy,
+    deterministic_unmet_person_days: 15, p5_unmet_person_days: 10, p50_unmet_person_days: 20, p95_unmet_person_days: 30,
+    mean_demand_coverage_pct: 80, prob_any_community_critical: .2 })) }
+  await page.route('**/api/montecarlo', async (route) => {
+    expect(route.request().method()).toBe('POST')
+    expect(route.request().postDataJSON()).toEqual(query)
+    await route.fulfill({ json: valid })
+  })
+  expect((await callApi(page, 'monteCarlo', [query])).data).toEqual(valid)
+  for (const invalid of [
+    { ...valid, delay_hours: 0 }, { ...valid, seed: 43 }, { ...valid, n_samples: 200 },
+    { ...valid, results: [valid.results[0], valid.results[0], valid.results[0]] },
+    { ...valid, results: valid.results.map((row) => ({ ...row, p5_unmet_person_days: 40 })) },
+  ]) {
+    await page.route('**/api/montecarlo', (route) => route.fulfill({ json: invalid }))
+    expect((await callApi(page, 'monteCarlo', [query])).error?.kind).toBe('invalid_response')
+  }
+})

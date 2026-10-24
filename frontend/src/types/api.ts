@@ -74,3 +74,44 @@ export interface DelayCurveResponse extends DelayCurveRequest {
   information_mode: 'decision_time' | 'perfect_information'
   points: DelayCurvePoint[]
 }
+
+/** Verified v1 Monte Carlo fields (not a Phase 2 response proposal). */
+export interface MonteCarloRequest {
+  scenario_id: string
+  delay_hours: number
+  policies: Policy[]
+  n_samples: number
+  seed: number
+}
+
+export interface UncertaintyResult {
+  policy: Policy
+  deterministic_unmet_person_days: number
+  p5_unmet_person_days: number
+  p50_unmet_person_days: number
+  p95_unmet_person_days: number
+  mean_demand_coverage_pct: number
+  prob_any_community_critical: number
+}
+
+export interface MonteCarloResponse {
+  scenario_id: string
+  delay_hours: number
+  n_samples: number
+  seed: number
+  information_mode: 'decision_time' | 'perfect_information'
+  method: string
+  results: UncertaintyResult[]
+}
+
+export interface ScenarioProvenance {
+  scenario_id: string
+  data_type: string
+  simulated_operations: {
+    _label: string
+    depot_initial_stock_units: number
+    depot_inflow_units_per_day: number
+    dispatch_capacity_units_per_day: number
+  }
+  observations: Array<{ id: string; source_id: string; verification_status: string; derivation: string }>
+}

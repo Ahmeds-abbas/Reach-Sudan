@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { DelayCurveResponse, SimulationResponse } from '../../src/types/api'
+import type { MonteCarloResponse } from '../../src/types/api'
+import { readFile } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
 
 const number = (value: number) => new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 }).format(value)
 
@@ -55,4 +58,54 @@ test('real backend, verified geography, and delay-curve selection remain consist
   await page.locator('.hero').screenshot({ path: testInfo.outputPath('hero.png'), scale: 'css' })
   await page.locator('.map-panel').screenshot({ path: testInfo.outputPath('geographic-context.png'), scale: 'css' })
   await page.locator('.delay-curve-panel').screenshot({ path: testInfo.outputPath('delay-curve.png'), scale: 'css' })
+})
+
+test('Scenario Lab confirms real v1 parameters, evaluates uncertainty and exports a grounded briefing', async ({ page, context }, testInfo) => {
+  await page.goto('/')
+  await expect(page.getByRole('status').first()).toContainText('Showing proportional · 0h')
+  await expect(page.locator('.baseline-summary')).toContainText('2,500,000')
+  await page.getByRole('button', { name: 'Explore an Example' }).click()
+  await expect(page.getByRole('status').first()).toContainText('Showing proportional · 24h')
+  await expect(page.getByRole('complementary', { name: 'Guided live example' })).toBeVisible()
+  await page.getByRole('button', { name: 'Save this example as A' }).click()
+  await page.locator('#lab-delay').fill('36')
+  await expect(page.locator('.draft-stale')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Download Briefing' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Confirm Scenario', exact: true }).click()
+  await expect(page.getByRole('status').first()).toContainText('Showing proportional · 36h')
+  await page.getByRole('button', { name: 'Run Optimization', exact: true }).click()
+  await expect(page.getByRole('status').first()).toContainText('Showing optimized allocation · 36h')
+  await page.getByRole('button', { name: 'Compare current as B' }).click()
+  await expect(page.locator('.saved-scenario').first()).toContainText('24 hours')
+  await expect(page.locator('.saved-scenario').last()).toContainText('36 hours')
+  const explanationResponse = page.waitForResponse((response) => response.url().endsWith('/api/explain') && response.ok())
+  await page.getByRole('button', { name: 'Why this decision?' }).click()
+  const explanation = await (await explanationResponse).json()
+  await expect(page.locator('.explanation-panel')).toContainText(`Source: ${explanation.source === 'fallback' ? 'backend fallback' : 'Gemini'}`)
+  await page.locator('#uncertainty-samples').fill('10')
+  const uncertaintyResponse = page.waitForResponse((response) => response.url().endsWith('/api/montecarlo') && response.ok())
+  await page.getByRole('button', { name: 'Evaluate uncertainty' }).click()
+  const uncertainty = await (await uncertaintyResponse).json() as MonteCarloResponse
+  await expect(page.locator('.uncertainty-row')).toHaveCount(3)
+  await expect(page.locator('.uncertainty-caption')).toContainText('5th–95th')
+  await expect(page.locator('.uncertainty-caption')).toContainText('36h delay')
+  for (const row of uncertainty.results) await expect(page.locator('.uncertainty-plot')).toContainText(number(row.p50_unmet_person_days))
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download Briefing' }).click()
+  const download = await downloadPromise
+  const reportPath = testInfo.outputPath('scenario-briefing.html')
+  await download.saveAs(reportPath)
+  const reportHtml = await readFile(reportPath, 'utf8')
+  expect(reportHtml).toContain('5th–95th percentile simulated ranges')
+  expect(reportHtml).toContain('Saved Scenario A')
+  expect(reportHtml).toContain('iom_dtm_tawila_snapshot')
+  expect(reportHtml).toContain('No improvement figures are assumed')
+  const reportPage = await context.newPage()
+  await reportPage.goto(pathToFileURL(reportPath).href)
+  await reportPage.emulateMedia({ media: 'print' })
+  await expect(reportPage.getByRole('heading', { name: 'The calculated scenario' })).toBeVisible()
+  await reportPage.screenshot({ path: testInfo.outputPath('print-briefing.png'), fullPage: true, scale: 'css' })
+  await page.locator('.scenario-builder').screenshot({ path: testInfo.outputPath('scenario-builder.png'), scale: 'css' })
+  await page.locator('.uncertainty-panel').screenshot({ path: testInfo.outputPath('uncertainty.png'), scale: 'css' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })

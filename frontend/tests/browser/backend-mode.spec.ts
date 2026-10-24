@@ -45,7 +45,7 @@ test('real API contract, stale requests, recoverable errors, and unavailable Gem
   await page.getByRole('button', { name: 'Optimize Aid Allocation' }).click()
   await expect(page.getByRole('status').first()).toContainText('Showing optimized allocation · 72h')
   expect(requests.at(-1)).toEqual({ scenario_id: 'tawila_2025', delay_hours: 72, policy: 'optimized' })
-  await page.getByRole('button', { name: 'Explain allocation' }).click()
+  await page.getByRole('button', { name: 'Why this decision?' }).click()
   await expect(page.getByText('Explanation service unavailable.', { exact: false })).toBeVisible()
   await expect(page.locator('tbody tr')).toHaveCount(4)
   await expect(page.locator('.impact-number')).not.toContainText('—')
@@ -108,12 +108,12 @@ test('four prominent community cards include all unlocated sites; curve is cache
   await page.getByRole('slider', { name: 'Response delay' }).fill('72')
   await expect(page.getByRole('status').first()).toContainText('Showing proportional · 72h')
   expect(curveRequests.length).toBe(initialRequests)
-  await page.getByRole('combobox').selectOption('greedy')
+  await page.getByRole('combobox', { name: 'Allocation policy', exact: true }).selectOption('greedy')
   await expect(page.locator('.delay-curve-panel .small-badge')).toHaveText('Greedy urgency')
   await expect(page.locator('.curve-summary')).toBeVisible()
   const requestsAfterGreedy = curveRequests.length
   expect(curveRequests).toContain('greedy')
-  await page.getByRole('combobox').selectOption('proportional')
+  await page.getByRole('combobox', { name: 'Allocation policy', exact: true }).selectOption('proportional')
   await expect(page.getByRole('status').first()).toContainText('Showing proportional · 72h')
   await expect(page.locator('.curve-summary')).toContainText('72 hours')
   expect(curveRequests.length).toBe(requestsAfterGreedy)
@@ -137,13 +137,56 @@ test('curve failures are isolated, retryable, and obsolete policy requests canno
   failCurve = false
   await page.getByRole('button', { name: 'Retry curve' }).click()
   await expect(page.locator('.curve-summary')).toBeVisible()
-  await page.getByRole('combobox').selectOption('greedy')
+  await page.getByRole('combobox', { name: 'Allocation policy', exact: true }).selectOption('greedy')
   await expect.poll(() => slowRequested).toBe(true)
-  await page.getByRole('combobox').selectOption('optimized')
+  await page.getByRole('combobox', { name: 'Allocation policy', exact: true }).selectOption('optimized')
   await expect(page.locator('.curve-summary')).toBeVisible()
   await expect(page.locator('.delay-curve-panel .small-badge')).toHaveText('Optimized allocation')
   await page.getByRole('slider', { name: 'Response delay' }).fill('24')
   await expect(page.getByRole('status').first()).toContainText('Showing optimized allocation · 24h')
   const expected = delayCurveMock({ scenario_id: 'tawila_2025', policy: 'optimized' }).points[24]
   await expect(page.locator('.curve-summary')).toContainText(new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 }).format(expected.total_unmet_person_days))
+})
+
+test('Scenario Lab cancels obsolete uncertainty and never sends unsupported resource overrides', async ({ page }) => {
+  const simulationRequests: SimulationRequest[] = []
+  let oldEvaluationStarted = false
+  let oldEvaluationCompleted = false
+  await page.route('**/api/simulate', (route) => {
+    const body = route.request().postDataJSON() as SimulationRequest
+    simulationRequests.push(body)
+    return route.fulfill({ json: simulateMock(body) })
+  })
+  await page.route('**/api/compare', (route) => route.fulfill({ json: compareMock(route.request().postDataJSON()) }))
+  await page.route('**/api/montecarlo', async (route) => {
+    const body = route.request().postDataJSON()
+    if (body.delay_hours === 0) {
+      oldEvaluationStarted = true
+      await new Promise((resolve) => setTimeout(resolve, 800))
+      oldEvaluationCompleted = true
+    }
+    await route.fulfill({ json: { ...body, information_mode: 'decision_time', method: 'Explicit test fixture, not a real Monte Carlo calculation.',
+      results: body.policies.map((policy: Policy) => ({ policy, deterministic_unmet_person_days: 20, p5_unmet_person_days: 10,
+        p50_unmet_person_days: 20, p95_unmet_person_days: 30, mean_demand_coverage_pct: 80, prob_any_community_critical: .5 })) } })
+  })
+  await page.goto('/')
+  await expect(page.getByRole('status').first()).toContainText('Showing proportional · 0h')
+  await page.locator('#lab-transport').fill('.7')
+  await expect(page.getByRole('button', { name: 'Confirm Scenario', exact: true })).toBeDisabled()
+  expect(simulationRequests).toHaveLength(1)
+  await page.locator('#lab-transport').fill('1')
+  await page.locator('#uncertainty-samples').fill('10')
+  await page.getByRole('button', { name: 'Evaluate uncertainty' }).click()
+  await expect.poll(() => oldEvaluationStarted).toBe(true)
+  await page.locator('#lab-delay').fill('24')
+  await expect(page.locator('.draft-stale')).toBeVisible()
+  await expect.poll(() => oldEvaluationCompleted).toBe(true)
+  await expect(page.locator('.uncertainty-row')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Evaluate uncertainty' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Confirm Scenario', exact: true }).click()
+  await expect(page.getByRole('status').first()).toContainText('Showing proportional · 24h')
+  expect(simulationRequests.at(-1)).toEqual({ scenario_id: 'tawila_2025', delay_hours: 24, policy: 'proportional' })
+  await page.getByRole('button', { name: 'Evaluate uncertainty' }).click()
+  await expect(page.locator('.uncertainty-row')).toHaveCount(3)
+  await expect(page.locator('.uncertainty-caption')).toContainText('24h delay')
 })

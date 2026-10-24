@@ -1,5 +1,5 @@
 import { compareMock, delayCurveMock, explainMock, mockScenario, simulateMock } from '../data/mockScenario'
-import type { Community, CompareRequest, CompareResponse, DelayCurveRequest, DelayCurveResponse, ExplainResponse, ScenariosResponse, SimulationRequest, SimulationResponse } from '../types/api'
+import type { Community, CompareRequest, CompareResponse, DelayCurveRequest, DelayCurveResponse, ExplainResponse, MonteCarloRequest, MonteCarloResponse, ScenarioProvenance, ScenariosResponse, SimulationRequest, SimulationResponse } from '../types/api'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/$/, '')
 export const isDemoMode = import.meta.env.VITE_USE_MOCK_API !== 'false'
@@ -78,6 +78,27 @@ function preserveCancellation(cause: unknown, signal?: AbortSignal) {
   if (cause instanceof Error && cause.name === 'AbortError') throw cause
 }
 
+function monteCarlo(value: unknown): value is MonteCarloResponse {
+  return object(value) && typeof value.scenario_id === 'string' && nonnegative(value.delay_hours)
+    && Number.isInteger(value.n_samples) && nonnegative(value.seed) && typeof value.method === 'string'
+    && (value.information_mode === 'decision_time' || value.information_mode === 'perfect_information')
+    && Array.isArray(value.results) && value.results.length > 0 && value.results.every((row) =>
+      object(row) && policy(row.policy) && nonnegative(row.deterministic_unmet_person_days)
+      && nonnegative(row.p5_unmet_person_days) && nonnegative(row.p50_unmet_person_days)
+      && nonnegative(row.p95_unmet_person_days) && row.p5_unmet_person_days <= row.p50_unmet_person_days
+      && row.p50_unmet_person_days <= row.p95_unmet_person_days && coverage(row.mean_demand_coverage_pct)
+      && nonnegative(row.prob_any_community_critical) && row.prob_any_community_critical <= 1)
+}
+
+function provenance(value: unknown): value is ScenarioProvenance {
+  if (!object(value) || typeof value.scenario_id !== 'string' || typeof value.data_type !== 'string'
+    || !object(value.simulated_operations) || !Array.isArray(value.observations)) return false
+  const operations = value.simulated_operations
+  return typeof operations._label === 'string' && nonnegative(operations.depot_initial_stock_units)
+    && nonnegative(operations.depot_inflow_units_per_day) && nonnegative(operations.dispatch_capacity_units_per_day)
+    && value.observations.every((observation) => object(observation) && ['id', 'source_id', 'verification_status', 'derivation'].every((key) => typeof observation[key] === 'string'))
+}
+
 async function request<T>(path: string, validate: (value: unknown) => value is T, signal?: AbortSignal, body?: unknown): Promise<T> {
   signal?.throwIfAborted()
   let response: Response
@@ -140,4 +161,15 @@ export const api = {
     : request(`/delay-curve?${new URLSearchParams({ scenario_id: query.scenario_id, policy: query.policy })}`,
       (value): value is DelayCurveResponse => delayCurve(value) && value.scenario_id === query.scenario_id && value.policy === query.policy,
       signal),
+  monteCarlo: (body: MonteCarloRequest, signal?: AbortSignal): Promise<MonteCarloResponse> => isDemoMode
+    ? demo(() => { throw new Error('Monte Carlo uncertainty is not implemented by the deterministic demo. Use the live backend; no intervals have been fabricated.') }, signal)
+    : request('/montecarlo', (value): value is MonteCarloResponse => monteCarlo(value)
+      && value.scenario_id === body.scenario_id && value.delay_hours === body.delay_hours
+      && value.n_samples === body.n_samples && value.seed === body.seed
+      && value.results.length === body.policies.length && new Set(value.results.map((row) => row.policy)).size === body.policies.length
+      && value.results.every((row) => body.policies.includes(row.policy)), signal, body),
+  getProvenance: (scenarioId: string, signal?: AbortSignal): Promise<ScenarioProvenance> => isDemoMode
+    ? demo(() => { throw new Error('Historical provenance is unavailable for synthetic demo fixtures.') }, signal)
+    : request(`/scenarios/${encodeURIComponent(scenarioId)}/provenance`,
+      (value): value is ScenarioProvenance => provenance(value) && value.scenario_id === scenarioId, signal),
 }
