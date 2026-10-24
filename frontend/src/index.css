@@ -356,3 +356,26 @@ footer > a { color: #30502d; }
 .briefing-action > button { flex-shrink: 0; }
 @media(max-width:1100px) { .scenario-input-layout { grid-template-columns: minmax(0, 1fr); } .parameter-confirmation { border-left: 0; border-top: 1px solid var(--line); } .lab-results-grid { grid-template-columns: minmax(0, 1fr); } }
 @media(max-width:650px) { .scenario-builder > .panel-heading { flex-direction: column; } .scenario-builder > .panel-heading h2 { font-size: 28px; } .scenario-description, .parameter-confirmation { padding: 22px 19px; } .lab-fields { grid-template-columns: minmax(0, 1fr); } .lab-result-panel .panel-heading .small-badge { text-align: left; max-width: none; } .lab-actions { padding-inline: 19px; } .lab-note { margin-inline: 19px; } .scenario-comparison-cards { padding-inline: 19px; gap: 9px; } .saved-scenario { padding: 13px 10px; } .saved-scenario h3 { font-size: 20px; } .scenario-difference { margin-inline: 19px; } .intervention-list { margin-inline: 19px; } .uncertainty-row { grid-template-columns: 1fr 1fr; gap: 10px 15px; } .uncertainty-row > strong { grid-column: 1 / -1; } .uncertainty-row > span { font-size: 9px; } .uncertainty-row b { font-size: 12px; } .uncertainty-plot { margin-inline: 19px; } .uncertainty-caption { margin-inline: 19px; font-size: 10px; line-height: 1.8; } .briefing-action { flex-direction: column; align-items: flex-start; padding: 24px 20px; gap: 20px; } .briefing-action h2 { font-size: 28px; } .guided-example { padding: 22px 19px; } .guided-example ol { gap: 7px; } .lab-inline-error { margin-inline: 19px; } }
+/* Phase 2 integration: retain the existing editorial palette and responsive grid. */
+.effective-parameters { padding: 24px; margin-block: 20px; }
+.effective-parameters h2 { font: 27px/1.2 var(--font-serif, Georgia, serif); margin: 10px 0; }
+.effective-parameters p, .effective-parameters li, .parser-review { font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+.parser-review { background: #f3f6ee; border-left: 2px solid #007a3d; padding: 16px; margin-top: 18px; }
+.parser-review dd { margin: 0 0 8px; }
+.intervention-ranking { list-style: none; padding: 0; }
+.intervention-ranking > li { padding-block: 18px; border-bottom: 1px solid #dce1d7; }
+.intervention-ranking h3 { font: 18px/1.4 Georgia, serif; }
+.intervention-ranking p, .intervention-ranking li, .intervention-ranking small { font-size: 12px; line-height: 1.6; }
+.ranking-track { height: 9px; background: #edf1e7; margin-block: 8px; }
+.ranking-track span { display: block; height: 100%; }
+.histogram-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; padding: 24px; }
+.histogram-grid h3 { font-size: 13px; }
+.histogram-grid small { font-size: 10px; }
+.histogram-chart { height: 180px; min-width: 0; }
+.explanation-panel textarea { display: block; width: 100%; max-width: 100%; border: 1px solid #c4ccbf; padding: 10px; margin: 10px 0; background: white; }
+.guided-example dd { margin: 0 0 12px; overflow-wrap: anywhere; }
+@media (max-width: 700px) { .histogram-grid { grid-template-columns: 1fr; padding: 18px; } }
+#interventions > .outline-button { margin: 0 24px; }
+#interventions > p { margin: 18px 24px; }
+#interventions > .intervention-ranking { padding: 0 24px; margin: 0; }
+#interventions .intervention-ranking > li:last-child { border-bottom: 0; }

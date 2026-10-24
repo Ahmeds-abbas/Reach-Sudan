@@ -2,16 +2,16 @@ import { Clock3, LoaderCircle } from 'lucide-react'
 import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useDelayCurve } from '../../hooks/useDelayCurve'
 import { isDemoMode } from '../../services/api'
-import type { Policy } from '../../types/api'
+import type { Policy, ScenarioOverrides, SimulationResponse } from '../../types/api'
 import { number, policies } from '../Dashboard/format'
 
-interface Props { delay: number; policy: Policy; onChange: (delay: number) => void }
+interface Props { overrides?: ScenarioOverrides; result?: SimulationResponse | null; delay: number; policy: Policy; onChange: (delay: number) => void }
 const CHART_MARGIN = { top: 12, right: 24, left: 8, bottom: 6 }
 const Y_AXIS_WIDTH = 60
 
-export function DelayCurve({ delay, policy, onChange }: Props) {
-  const { curve, pending, error, retry } = useDelayCurve('tawila_2025', policy)
-  const point = curve?.points.find((point) => point.delay_hours === delay)
+export function DelayCurve({ delay, policy, onChange, overrides, result }: Props) {
+  const { curve, pending, error, retry } = useDelayCurve('tawila_2025', policy, overrides)
+  const point = curve?.points.find((point) => point.delay_hours === delay) ?? (result?.delay_hours === delay && result.policy === policy ? result : null)
 
   return <section className="panel delay-curve-panel" id="delay-curve" aria-labelledby="delay-curve-title" aria-busy={pending}>
     <div className="panel-heading">
@@ -23,8 +23,8 @@ export function DelayCurve({ delay, policy, onChange }: Props) {
     {curve && <>
       <div className="curve-summary" aria-live="polite">
         <div><span>Additional response delay</span><strong>{delay}<small> hours</small></strong></div>
-        <div><span>Cumulative unmet assistance</span><strong>{number(point!.total_unmet_person_days)}<small> person-days</small></strong></div>
-        <div><span>Demand covered</span><strong>{point!.demand_coverage_pct.toFixed(1)}<small>%</small></strong></div>
+        <div><span>Cumulative unmet assistance</span><strong>{point ? number(point.total_unmet_person_days) : 'Recalculating…'}<small> person-days</small></strong></div>
+        <div><span>Demand covered</span><strong>{point ? point.demand_coverage_pct.toFixed(1) : '—'}<small>%</small></strong></div>
       </div>
       <div className="delay-curve-chart" role="group" aria-label="Interactive delay curve. Click a point or use arrow keys to change the response delay." tabIndex={0}
         onClick={(event) => {
@@ -59,6 +59,6 @@ export function DelayCurve({ delay, policy, onChange }: Props) {
       <p className="chart-axis-title">Additional response delay (hours)</p>
       <div className="curve-actions"><span>Click the curve, use ← / →, or move the response-delay slider.</span><div>{[0, 24, 48, 72].map((hour) => <button key={hour} onClick={() => onChange(hour)} aria-pressed={delay === hour}>{hour === 0 ? 'Act now' : `+${hour}h`}</button>)}</div></div>
     </>}
-    <p className="panel-footnote">{isDemoMode ? 'Deterministic demo simulator · fixed policy recipes, not a mathematical optimum.' : 'Backend-computed hourly results · decision-time information.'} Each point covers the full seven-day horizon; it is not demand accumulated by that response hour.</p>
+    <p className="panel-footnote">{isDemoMode ? 'Deterministic demo simulator · fixed policy recipes, not a mathematical optimum.' : 'Backend-computed sampled results (default: every 6 hours) · decision-time information. Lines connect computed points, not additional simulations.'} Each point covers the full seven-day horizon; it is not demand accumulated by that response hour.</p>
   </section>
 }

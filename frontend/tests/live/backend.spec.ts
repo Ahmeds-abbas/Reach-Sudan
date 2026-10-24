@@ -1,21 +1,20 @@
 import { expect, test } from '@playwright/test'
 import type { DelayCurveResponse, SimulationResponse } from '../../src/types/api'
-import type { MonteCarloResponse } from '../../src/types/api'
+import type { InterventionsResponse, MonteCarloResponse, ParseScenarioResponse, ScenarioCompareResponse } from '../../src/types/api'
 import { readFile } from 'node:fs/promises'
-import { pathToFileURL } from 'node:url'
 
 const number = (value: number) => new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 }).format(value)
 
 test('real backend, verified geography, and delay-curve selection remain consistent', async ({ page }, testInfo) => {
   const runtimeErrors: string[] = []
   page.on('pageerror', (error) => runtimeErrors.push(error.message))
-  const curveResponse = page.waitForResponse((response) => response.url().includes('/api/delay-curve?') && response.ok())
+  const curveResponse = page.waitForResponse((response) => response.url().endsWith('/api/delay-curve') && response.ok())
   const initialSimulation = page.waitForResponse((response) => response.url().endsWith('/api/simulate') && response.ok())
   await page.goto('/')
   await expect(page.locator('.mode-badge')).toHaveText('LIVE MODEL')
   const curve = await (await curveResponse).json() as DelayCurveResponse
   const simulation = await (await initialSimulation).json() as SimulationResponse
-  expect(curve.points).toHaveLength(73)
+  expect(curve.points).toHaveLength(13)
   expect(curve.information_mode).toBe('decision_time')
   const located = simulation.communities.filter((community) => community.latitude !== null && community.longitude !== null)
   expect(located).toHaveLength(1)
@@ -40,7 +39,7 @@ test('real backend, verified geography, and delay-curve selection remain consist
   const slider = page.getByRole('slider', { name: 'Response delay', exact: true })
   await slider.fill('24')
   const result = await (await selectedSimulation).json() as SimulationResponse
-  const point = curve.points[24]
+  const point = curve.points.find((p) => p.delay_hours === 24)!
   expect(result.total_unmet_person_days).toBeCloseTo(point.total_unmet_person_days, 0)
   await expect(page.locator('.impact-number')).toContainText(number(result.total_unmet_person_days))
   await expect(page.locator('.curve-summary')).toContainText(number(point.total_unmet_person_days))
@@ -48,7 +47,7 @@ test('real backend, verified geography, and delay-curve selection remain consist
   await page.locator('.delay-curve-panel').getByRole('button', { name: '+72h', exact: true }).click()
   await expect(slider).toHaveValue('72')
   await expect(page.getByRole('status').first()).toContainText('72h response delay')
-  await expect(page.locator('.curve-summary')).toContainText(number(curve.points[72].total_unmet_person_days))
+  await expect(page.locator('.curve-summary')).toContainText(number(curve.points.find((p) => p.delay_hours === 72)!.total_unmet_person_days))
   await expect.poll(() => page.locator('.leaflet-tile').evaluateAll((tiles) => tiles.some((tile) => (tile as HTMLImageElement).complete && (tile as HTMLImageElement).naturalWidth > 0)), { timeout: 25000 }).toBe(true)
   await expect(page.locator('.leaflet-control-attribution')).toContainText('OpenStreetMap')
   await expect(page.locator('.leaflet-control-attribution')).toBeVisible()
@@ -60,52 +59,160 @@ test('real backend, verified geography, and delay-curve selection remain consist
   await page.locator('.delay-curve-panel').screenshot({ path: testInfo.outputPath('delay-curve.png'), scale: 'css' })
 })
 
-test('Scenario Lab confirms real v1 parameters, evaluates uncertainty and exports a grounded briefing', async ({ page, context }, testInfo) => {
+test('v2 lab integrates parser, every override, interventions, A/B, distributions, grounding, briefing and judging demo', async ({ page }, testInfo) => {
+  test.setTimeout(180000)
+  const errors: string[] = []
+  const failedRequests: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('response', (r) => { if (r.url().includes('/api/') && r.status() >= 400) failedRequests.push(`${r.status()} ${r.url()}`) })
   await page.goto('/')
-  await expect(page.getByRole('status').first()).toContainText('Showing proportional · 0h')
-  await expect(page.locator('.baseline-summary')).toContainText('2,500,000')
-  await page.getByRole('button', { name: 'Explore an Example' }).click()
-  await expect(page.getByRole('status').first()).toContainText('Showing proportional · 24h')
-  await expect(page.getByRole('complementary', { name: 'Guided live example' })).toBeVisible()
-  await page.getByRole('button', { name: 'Save this example as A' }).click()
-  await page.locator('#lab-delay').fill('36')
+  await expect(page.getByRole('status').first()).toContainText('Showing proportional')
+  const status = page.getByRole('status').first()
+  const confirm = page.getByRole('button', { name: 'Confirm Scenario', exact: true })
+  const prompt = 'We have 150,000 rations per day, deliveries may be delayed by 36 hours, and we have 30% less transport capacity than usual.'
+  await page.locator('#scenario-description').fill(prompt)
+  expect(await page.locator('#scenario-description').getAttribute('maxlength')).toBe('1000')
+  const parseResponse = page.waitForResponse((r) => r.url().endsWith('/api/parse-scenario') && r.ok())
+  await page.getByRole('button', { name: 'Interpret Scenario', exact: true }).click()
+  const parsed = await (await parseResponse).json() as ParseScenarioResponse
+  expect(parsed.proposed_request.overrides?.food_supply_units).toBe(1050000)
+  await expect(page.locator('#lab-supply')).toHaveValue('1050000')
+  await expect(page.locator('#lab-delay')).toHaveValue('36')
+  await expect(page.locator('#lab-transport')).toHaveValue('0.7')
+  await expect(page.locator('.parser-review')).toContainText(parsed.source)
+  await expect(status).toContainText('Showing proportional')
   await expect(page.locator('.draft-stale')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Download Briefing' })).toBeDisabled()
-  await page.getByRole('button', { name: 'Confirm Scenario', exact: true }).click()
-  await expect(page.getByRole('status').first()).toContainText('Showing proportional · 36h')
-  await page.getByRole('button', { name: 'Run Optimization', exact: true }).click()
-  await expect(page.getByRole('status').first()).toContainText('Showing optimized allocation · 36h')
+  const parsedRun = page.waitForResponse((r) => r.url().endsWith('/api/simulate') && r.request().postDataJSON()?.overrides?.food_supply_units === 1050000 && r.ok())
+  await confirm.click()
+  const parsedResult = await (await parsedRun).json() as SimulationResponse
+  expect(parsedResult.effective_parameters?.food_supply_units).toBe(1050000)
+  await expect(status).toContainText('36h response delay')
+
+  // Isolate each lever against the same baseline: the UI must send actual overrides.
+  await page.getByRole('button', { name: 'Reset to Tawila Baseline' }).click()
+  await expect(status).toContainText('Showing proportional · 0h')
+  await page.locator('#lab-delay').fill('24')
+  await page.locator('#lab-policy').selectOption('optimized')
+  const baselineResponse = page.waitForResponse((r) => r.url().endsWith('/api/simulate') && r.request().postDataJSON()?.delay_hours === 24 && r.ok())
+  await confirm.click()
+  const baseline = await (await baselineResponse).json() as SimulationResponse
+  await expect(status).toContainText('Showing optimized allocation · 24h')
+  const baseFood = baseline.effective_parameters!.baseline_food_supply_units
+  expect(baseFood).toBeGreaterThan(2500000) // Includes scheduled inflow, not only initial stock.
+  const controls = [
+    { id: '#lab-supply', value: String(baseFood / 2), restore: '', field: 'food_supply_units', expected: baseFood / 2 },
+    { id: '#lab-demand', value: '1.2', restore: '1', field: 'demand_multiplier', expected: 1.2 },
+    { id: '#lab-transport', value: '.7', restore: '1', field: 'transport_capacity_multiplier', expected: .7 },
+    { id: '#lab-information', value: '12', restore: '0', field: 'information_lead_hours', expected: 12 },
+  ]
+  let customizedCurve: DelayCurveResponse | null = null
+  for (const control of controls) {
+    await page.locator(control.id).fill(control.value)
+    const curveResponse = control.field === 'transport_capacity_multiplier' ? page.waitForResponse((r) => r.url().endsWith('/api/delay-curve') && r.request().postDataJSON()?.overrides?.transport_capacity_multiplier === .7 && r.ok()) : null
+    const response = page.waitForResponse((r) => r.url().endsWith('/api/simulate') && r.request().postDataJSON()?.overrides?.[control.field] === control.expected && r.ok())
+    await confirm.click()
+    const result = await (await response).json() as SimulationResponse
+    if (curveResponse) customizedCurve = await (await curveResponse).json() as DelayCurveResponse
+    expect((result.effective_parameters as unknown as Record<string, unknown>)[control.field]).toBe(control.expected)
+    expect(result.total_unmet_person_days).not.toBe(baseline.total_unmet_person_days)
+    await expect(status).toContainText('Showing optimized allocation · 24h')
+    await expect(page.locator('.effective-parameters')).toContainText(number(result.total_unmet_person_days))
+    await page.locator(control.id).fill(control.restore)
+    await confirm.click()
+    await expect(status).toContainText('Showing optimized allocation · 24h')
+    await expect(page.locator('.effective-parameters')).toContainText(number(baseline.total_unmet_person_days))
+  }
+  await page.getByRole('button', { name: 'Save current as A', exact: true }).click()
+  await page.locator('#lab-delay').fill('36')
+  await page.locator('#lab-transport').fill('.7')
+  await confirm.click()
+  await expect(status).toContainText('Showing optimized allocation · 36h')
+  // This curve is deliberately cached: changing delay must not refetch all points.
+  const curve = customizedCurve!
+  expect(curve.points).toHaveLength(13)
+  expect(curve.effective_parameters?.transport_capacity_multiplier).toBe(.7)
+  const abResponse = page.waitForResponse((r) => r.url().endsWith('/api/scenario-compare') && r.ok())
   await page.getByRole('button', { name: 'Compare current as B' }).click()
-  await expect(page.locator('.saved-scenario').first()).toContainText('24 hours')
-  await expect(page.locator('.saved-scenario').last()).toContainText('36 hours')
-  const explanationResponse = page.waitForResponse((response) => response.url().endsWith('/api/explain') && response.ok())
+  const ab = await (await abResponse).json() as ScenarioCompareResponse
+  await expect(page.locator('#scenario-comparison')).toContainText(ab.headline)
+  expect(ab.a.total_unmet_person_days).toBe(baseline.total_unmet_person_days)
+  expect(ab.b.effective_parameters.transport_capacity_multiplier).toBe(.7)
+
+  const rankResponse = page.waitForResponse((r) => r.url().endsWith('/api/interventions') && r.ok())
+  await page.getByRole('button', { name: 'Rank interventions', exact: true }).click()
+  const ranked = await (await rankResponse).json() as InterventionsResponse
+  expect(ranked.baseline.effective_parameters.transport_capacity_multiplier).toBe(.7)
+  await expect(page.locator('.intervention-ranking > li')).toHaveCount(4)
+  await expect(page.locator('#interventions')).toContainText(ranked.note)
+
+  await page.locator('#explanation-question').fill('Why does transport matter more than food here?')
+  const explainResponse = page.waitForResponse((r) => r.url().endsWith('/api/explain') && r.ok())
   await page.getByRole('button', { name: 'Why this decision?' }).click()
-  const explanation = await (await explanationResponse).json()
-  await expect(page.locator('.explanation-panel')).toContainText(`Source: ${explanation.source === 'fallback' ? 'backend fallback' : 'Gemini'}`)
-  await page.locator('#uncertainty-samples').fill('10')
-  const uncertaintyResponse = page.waitForResponse((response) => response.url().endsWith('/api/montecarlo') && response.ok())
+  const explanation = await (await explainResponse).json()
+  expect(explanation.question).toBe('Why does transport matter more than food here?')
+  await expect(page.locator('.explanation-panel')).toContainText(explanation.grounding_check)
+  await expect(page.locator('.explanation-panel')).toContainText(explanation.source === 'gemini' ? 'Source: Gemini' : 'Source: backend fallback')
+
+  await page.locator('#uncertainty-samples').fill('50')
+  const mcResponse = page.waitForResponse((r) => r.url().endsWith('/api/montecarlo') && r.ok())
   await page.getByRole('button', { name: 'Evaluate uncertainty' }).click()
-  const uncertainty = await (await uncertaintyResponse).json() as MonteCarloResponse
-  await expect(page.locator('.uncertainty-row')).toHaveCount(3)
-  await expect(page.locator('.uncertainty-caption')).toContainText('5th–95th')
-  await expect(page.locator('.uncertainty-caption')).toContainText('36h delay')
-  for (const row of uncertainty.results) await expect(page.locator('.uncertainty-plot')).toContainText(number(row.p50_unmet_person_days))
+  const mc = await (await mcResponse).json() as MonteCarloResponse
+  await expect(page.locator('.uncertainty-caption')).toContainText('10th–90th')
+  await expect(page.locator('.histogram-chart')).toHaveCount(3)
+  expect(mc.effective_parameters?.transport_capacity_multiplier).toBe(.7)
+  for (const row of mc.results) {
+    expect(row.histogram_counts!.reduce((a, b) => a + b, 0)).toBe(50)
+    await expect(page.locator('.uncertainty-plot')).toContainText(number(row.p10_unmet_person_days!))
+    await expect(page.locator('.uncertainty-plot')).toContainText(number(row.p90_unmet_person_days!))
+  }
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download Briefing' }).click()
   const download = await downloadPromise
-  const reportPath = testInfo.outputPath('scenario-briefing.html')
+  expect(download.suggestedFilename()).toMatch(/\.md$/)
+  const reportPath = testInfo.outputPath('scenario-briefing.md')
   await download.saveAs(reportPath)
-  const reportHtml = await readFile(reportPath, 'utf8')
-  expect(reportHtml).toContain('5th–95th percentile simulated ranges')
-  expect(reportHtml).toContain('Saved Scenario A')
-  expect(reportHtml).toContain('iom_dtm_tawila_snapshot')
-  expect(reportHtml).toContain('No improvement figures are assumed')
-  const reportPage = await context.newPage()
-  await reportPage.goto(pathToFileURL(reportPath).href)
-  await reportPage.emulateMedia({ media: 'print' })
-  await expect(reportPage.getByRole('heading', { name: 'The calculated scenario' })).toBeVisible()
-  await reportPage.screenshot({ path: testInfo.outputPath('print-briefing.png'), fullPage: true, scale: 'css' })
-  await page.locator('.scenario-builder').screenshot({ path: testInfo.outputPath('scenario-builder.png'), scale: 'css' })
-  await page.locator('.uncertainty-panel').screenshot({ path: testInfo.outputPath('uncertainty.png'), scale: 'css' })
+  const markdown = await readFile(reportPath, 'utf8')
+  expect(markdown).toContain('10th–90th percentile')
+  expect(markdown).toContain('0.70x baseline')
+  expect(markdown).toContain('not measured aid deliveries')
+  expect(markdown).toContain('## Sources')
+  await page.locator('.uncertainty-panel').screenshot({ path: testInfo.outputPath('uncertainty-v2.png'), scale: 'css' })
+  await page.locator('#interventions').screenshot({ path: testInfo.outputPath('interventions-v2.png'), scale: 'css' })
+
+  const demoResponse = page.waitForResponse((r) => r.url().endsWith('/api/demo') && r.ok())
+  await page.getByRole('button', { name: 'Explore an Example' }).click()
+  const demo = await (await demoResponse).json()
+  const guide = page.getByRole('complementary', { name: 'Guided live example' })
+  await expect(guide).toContainText(demo.steps[0].title)
+  await guide.getByRole('button', { name: 'Run this demo step' }).click()
+  await expect(status).toContainText('Showing optimized allocation · 0h')
+  await guide.getByRole('button', { name: 'Next step' }).click()
+  await guide.getByRole('button', { name: 'Run this demo step' }).click()
+  await expect(status).toContainText('Showing optimized allocation · 24h')
+  await guide.getByRole('button', { name: 'Next step' }).click()
+  await guide.getByRole('button', { name: 'Load demo description for review' }).click()
+  await expect(page.locator('#scenario-description')).toHaveValue(demo.steps[2].request.text)
+  const demoParserResponse = page.waitForResponse((r) => r.url().endsWith('/api/parse-scenario') && r.ok())
+  await page.getByRole('button', { name: 'Interpret Scenario', exact: true }).click()
+  await demoParserResponse
+  await expect(page.locator('#lab-transport')).toHaveValue('0.7')
+  await confirm.click()
+  await expect(status).toContainText('Showing optimized allocation · 24h')
+  await guide.getByRole('button', { name: 'Next step' }).click()
+  const demoRankingResponse = page.waitForResponse((r) => r.url().endsWith('/api/interventions') && r.ok())
+  await guide.getByRole('button', { name: 'Run this demo step' }).click()
+  const demoRanking = await (await demoRankingResponse).json() as InterventionsResponse
+  await expect(page.locator('#interventions')).toContainText(demoRanking.headline)
+  await guide.getByRole('button', { name: 'Next step' }).click()
+  const demoComparisonResponse = page.waitForResponse((r) => r.url().endsWith('/api/scenario-compare') && r.ok())
+  await guide.getByRole('button', { name: 'Run this demo step' }).click()
+  const demoComparison = await (await demoComparisonResponse).json() as ScenarioCompareResponse
+  await expect(page.locator('#scenario-comparison')).toContainText(demoComparison.headline)
+  expect(demoComparison.a.effective_parameters.delay_hours).toBe(36)
+  expect(demoComparison.b.effective_parameters.transport_capacity_multiplier).toBe(1.2)
+  expect(failedRequests).toEqual([])
+  expect(errors).toEqual([])
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.locator('.scenario-builder').screenshot({ path: testInfo.outputPath('scenario-builder-v2.png'), scale: 'css' })
+  await page.screenshot({ path: testInfo.outputPath('scenario-lab-v2.png'), fullPage: true, scale: 'css' })
 })

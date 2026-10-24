@@ -22,7 +22,8 @@ export function PolicyComparison({ comparison, delay }: { comparison: CompareRes
         </BarChart>
       </ResponsiveContainer>
     </div>
-    <div className="strategy-values">{data.map((s) => <div key={s.policy}><span><i style={{ background: colors[s.policy] }} />{s.name}</span><strong>{number(s.total_unmet_person_days)} <small>person-days</small></strong><small>{s.demand_coverage_pct.toFixed(1)}% demand covered</small></div>)}</div>
+    <div className="strategy-values">{data.map((s) => <div key={s.policy}><span><i style={{ background: colors[s.policy] }} />{s.name}</span><strong>{number(s.total_unmet_person_days)} <small>person-days</small></strong><small>{s.demand_coverage_pct.toFixed(1)}% demand covered</small>{s.weighted_unmet_person_days !== undefined && <small>{number(s.weighted_unmet_person_days)} priority-weighted unmet person-days</small>}</div>)}</div>
+    {comparison?.impact_summary && <div className="lab-note"><p>{comparison.impact_summary.note}</p>{comparison.impact_summary.comparisons.map((c) => <p key={c.reference_policy}>Optimized versus {policies[c.reference_policy]}: {number(c.unmet_person_days_avoided)} unmet person-days avoided; {number(c.weighted_unmet_person_days_avoided)} weighted unmet person-days avoided. {c.note}</p>)}</div>}
     <p className="panel-footnote">{isDemoMode ? 'The optimized policy is a fixed demo recipe. ' : ''}Outcomes depend on the assumptions; no strategy is guaranteed to win.</p>
   </section>
 }

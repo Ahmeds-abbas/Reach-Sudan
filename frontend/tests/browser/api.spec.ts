@@ -167,3 +167,48 @@ test('Monte Carlo validates percentile ordering and request identity without rel
     expect((await callApi(page, 'monteCarlo', [query])).error?.kind).toBe('invalid_response')
   }
 })
+test('v2 customized curves accept 13 computed points and reject silently ignored overrides', async ({ page }) => {
+  const query = { scenario_id: body.scenario_id, policy: body.policy, overrides: { transport_capacity_multiplier: .7 } }
+  const parameters = { delay_hours: null, policy: 'optimized', food_supply_multiplier: 1, food_supply_units: 4600000, baseline_food_supply_units: 4600000,
+    demand_multiplier: 1, demand_units: 3084622.4, baseline_demand_units: 3084622.4, transport_capacity_multiplier: .7,
+    transport_capacity_units_per_day: 336000, baseline_transport_capacity_units_per_day: 480000, information_lead_hours: 0, is_baseline: false, notes: ['Explicit test fixture.'] }
+  const curve = { ...delayCurveMock(query), step_hours: 6, effective_parameters: parameters,
+    points: delayCurveMock(query).points.filter((p) => p.delay_hours % 6 === 0) }
+  await page.route('**/api/delay-curve', async (route) => {
+    expect(route.request().method()).toBe('POST')
+    expect(route.request().postDataJSON()).toEqual(query)
+    await route.fulfill({ json: curve })
+  })
+  expect((await callApi(page, 'customDelayCurve', [query])).data.points).toHaveLength(13)
+  await page.route('**/api/delay-curve', (route) => route.fulfill({ json: { ...curve, effective_parameters: { ...parameters, transport_capacity_multiplier: 1 } } }))
+  expect((await callApi(page, 'customDelayCurve', [query])).error?.kind).toBe('invalid_response')
+  await page.route('**/api/simulate', (route) => route.fulfill({ json: simulateMock(body) }))
+  expect((await callApi(page, 'simulate', [{ ...body, overrides: query.overrides }])).error?.kind).toBe('invalid_response')
+})
+
+test('Pydantic validation arrays produce readable bounded field errors', async ({ page }) => {
+  await page.route('**/api/parse-scenario', (route) => route.fulfill({ status: 422, json: { detail: [{ loc: ['body', 'text'], msg: 'String should have at most 1000 characters', type: 'string_too_long' }] } }))
+  const result = await callApi(page, 'parseScenario', ['x'.repeat(1001)])
+  expect(result.error?.kind).toBe('http')
+  expect(result.error?.status).toBe(422)
+  expect(result.error?.message).toContain('body.text: String should have at most 1000 characters')
+  expect(result.data).toBeUndefined()
+})
+
+test('v2 uncertainty validates histogram sums, ordered edges and p10/p90', async ({ page }) => {
+  const query = { scenario_id: 'tawila_2025', delay_hours: 24, policies: ['optimized'], n_samples: 10, seed: 42 }
+  const valid = { ...query, method: 'Explicit test fixture', information_mode: 'decision_time', histogram_bin_edges: [0, 20, 40],
+    results: [{ policy: 'optimized', deterministic_unmet_person_days: 15, p5_unmet_person_days: 5, p10_unmet_person_days: 10,
+      p50_unmet_person_days: 20, p90_unmet_person_days: 30, p95_unmet_person_days: 35, histogram_counts: [4, 6], mean_demand_coverage_pct: 80, prob_any_community_critical: .2 }] }
+  await page.route('**/api/montecarlo', (route) => route.fulfill({ json: valid }))
+  expect((await callApi(page, 'monteCarlo', [query])).ok).toBe(true)
+  for (const invalid of [
+    { ...valid, histogram_bin_edges: [0, 40, 20] },
+    { ...valid, results: [{ ...valid.results[0], histogram_counts: [2, 3] }] },
+    { ...valid, results: [{ ...valid.results[0], p10_unmet_person_days: 25 }] },
+    { ...valid, results: [{ ...valid.results[0], p90_unmet_person_days: 15 }] },
+  ]) {
+    await page.route('**/api/montecarlo', (route) => route.fulfill({ json: invalid }))
+    expect((await callApi(page, 'monteCarlo', [query])).error?.kind).toBe('invalid_response')
+  }
+})

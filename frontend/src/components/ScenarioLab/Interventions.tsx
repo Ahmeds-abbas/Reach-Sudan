@@ -1,16 +1,15 @@
+import { isDemoMode } from '../../services/api'
 import type { ScenarioLabController } from '../../hooks/useScenarioLab'
-
-const interventions = [
-  ['12 hours earlier', 'Advance the response, without moving before hour zero.'],
-  ['20% more food', 'Increase available food while holding other assumptions fixed.'],
-  ['20% more transport', 'Increase dispatch capacity, not vehicle speed or road safety.'],
-  ['Current conditions', 'Keep the confirmed scenario as the comparison baseline.'],
-]
+import { number } from '../Dashboard/format'
 
 export function Interventions({ lab }: { lab: ScenarioLabController }) {
-  return <section className="panel lab-result-panel" id="interventions" aria-labelledby="interventions-title"><div className="panel-heading"><div><span className="eyebrow">INTERVENTION RANKING</span><h2 id="interventions-title">What would help most?</h2><p className="helper">Compare changes one at a time, against the same modelled baseline.</p></div><span className="small-badge">Awaiting backend contract</span></div>
-    <div className="intervention-list">{interventions.map(([title, detail]) => <article key={title}><div><h3>{title}</h3><p>{detail}</p></div><span>Not calculated</span></article>)}</div>
-    <div className="lab-actions"><button className="outline-button" disabled>Rank interventions</button></div>
-    <p className="panel-footnote">The /api/interventions contract is not available. No impact figures or rankings are assumed. Once supported, rank by reduction in simulated unmet person-days, not financial cost-effectiveness. {lab.draftChanged ? 'Confirm supported parameters before requesting any analysis.' : 'The existing model results remain available above.'}</p>
+  const data = lab.interventions
+  const scale = Math.max(1, ...(data?.interventions.map((r) => Math.abs(r.unmet_person_days_reduced)) ?? []))
+  return <section className="panel lab-result-panel" id="interventions" aria-labelledby="interventions-title" aria-busy={lab.analysisPending}>
+    <div className="panel-heading"><div><span className="eyebrow">INTERVENTION RANKING</span><h2 id="interventions-title">What would help most?</h2><p className="helper">Earlier aid, faster reporting, more food or more transport—each re-simulated against your confirmed scenario.</p></div></div>
+    <button className="outline-button" disabled={!lab.usable || isDemoMode || lab.analysisPending} onClick={lab.rankInterventions}>{lab.analysisPending ? 'Calculating…' : 'Rank interventions'}</button>
+    {lab.analysisError && <p role="alert">{lab.analysisError}</p>}
+    {data ? <><p className="lab-note">{data.policy} · {data.delay_hours}h delay · baseline {number(data.baseline.total_unmet_person_days)} unmet person-days · food {number(data.baseline.effective_parameters.food_supply_units)} units · demand ×{data.baseline.effective_parameters.demand_multiplier} · transport ×{data.baseline.effective_parameters.transport_capacity_multiplier} · information lead {data.baseline.effective_parameters.information_lead_hours}h</p><p>{data.headline}</p><ol className="intervention-ranking">{data.interventions.map((row) => <li key={row.id}><h3>{row.rank}. {row.label}</h3><p>{number(row.unmet_person_days_reduced)} person-days avoided ({row.improvement_pct}%) · {row.status}</p><div className="ranking-track"><span style={{ width: `${Math.abs(row.unmet_person_days_reduced) / scale * 100}%`, background: row.unmet_person_days_reduced < 0 ? '#CE1126' : '#007A3D' }} /></div><small>Weighted unmet person-days avoided: {number(row.weighted_unmet_person_days_reduced)}. Negative means worse.</small><ul>{row.tradeoffs.map((note) => <li key={note}>{note}</li>)}</ul></li>)}</ol><p className="panel-footnote">{data.note}</p></> : <p className="empty-state">No intervention ranking calculated. Live solver results will appear here.</p>}
+    <p className="panel-footnote">Ranks modelled effectiveness, not cost-effectiveness. No costs, verified real-world impact or lives saved are calculated.</p>
   </section>
 }

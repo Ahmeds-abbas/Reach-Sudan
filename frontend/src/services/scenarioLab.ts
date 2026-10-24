@@ -1,28 +1,10 @@
-import type { InterventionOutcome, LabParameters, ScenarioInterpretation } from '../types/scenarioLab'
+/** Typed lab operations. Wire schemas and validation live in api.ts;
+ * scenarioRequest maps reviewed drafts without inventing values. */
+import { api } from './api'
+import { scenarioRequest } from './labParameters'
+import type { LabParameters } from '../types/scenarioLab'
 
-export class LabFeatureUnavailable extends Error {
-  constructor(feature: string) {
-    super(`${feature} is awaiting the Phase 2 backend contract. No request was sent and no results were generated.`)
-    this.name = 'LabFeatureUnavailable'
-  }
-}
-
-/** Typed UI integration boundary. Replace adapters only after docs/api-contract.md
- * defines the wire schemas; do not guess /parse-scenario or /interventions bodies. */
-export interface ScenarioLabAdapter {
-  interpret(description: string, signal?: AbortSignal): Promise<ScenarioInterpretation>
-  rankInterventions(parameters: LabParameters, signal?: AbortSignal): Promise<InterventionOutcome[]>
-}
-
-export const scenarioLabAdapter: ScenarioLabAdapter = {
-  async interpret(_description, signal) {
-    await Promise.resolve()
-    signal?.throwIfAborted()
-    throw new LabFeatureUnavailable('Gemini scenario interpretation')
-  },
-  async rankInterventions(_parameters, signal) {
-    await Promise.resolve()
-    signal?.throwIfAborted()
-    throw new LabFeatureUnavailable('Intervention ranking')
-  },
+export const scenarioLabAdapter = {
+  interpret: (description: string, signal?: AbortSignal) => api.parseScenario(description, signal),
+  rankInterventions: (parameters: LabParameters, signal?: AbortSignal, baselineSupply: number | null = null) => api.interventions(scenarioRequest(parameters, baselineSupply), signal),
 }

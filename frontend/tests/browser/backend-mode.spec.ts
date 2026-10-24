@@ -3,8 +3,9 @@ import { compareMock, delayCurveMock, simulateMock } from '../../src/data/mockSc
 import type { Policy, SimulationRequest } from '../../src/types/api'
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/delay-curve?**', (route) => {
-    const query = new URL(route.request().url()).searchParams
+  await page.route('**/api/delay-curve', (route) => {
+    const body = route.request().postDataJSON()
+    const query = new URLSearchParams(body)
     return route.fulfill({ json: delayCurveMock({ scenario_id: query.get('scenario_id')!, policy: query.get('policy') as Policy }) })
   })
 })
@@ -84,8 +85,9 @@ test('four prominent community cards include all unlocated sites; curve is cache
     return route.fulfill({ json: response })
   })
   await page.route('**/api/compare', (route) => route.fulfill({ json: compareMock(route.request().postDataJSON()) }))
-  await page.route('**/api/delay-curve?**', (route) => {
-    const query = new URL(route.request().url()).searchParams
+  await page.route('**/api/delay-curve', (route) => {
+    const body = route.request().postDataJSON()
+    const query = new URLSearchParams(body)
     const policy = query.get('policy') as Policy
     curveRequests.push(policy)
     return route.fulfill({ json: delayCurveMock({ scenario_id: 'tawila_2025', policy }) })
@@ -124,8 +126,8 @@ test('curve failures are isolated, retryable, and obsolete policy requests canno
   let slowRequested = false
   await page.route('**/api/simulate', (route) => route.fulfill({ json: simulateMock(route.request().postDataJSON()) }))
   await page.route('**/api/compare', (route) => route.fulfill({ json: compareMock(route.request().postDataJSON()) }))
-  await page.route('**/api/delay-curve?**', async (route) => {
-    const policy = new URL(route.request().url()).searchParams.get('policy') as Policy
+  await page.route('**/api/delay-curve', async (route) => {
+    const policy = route.request().postDataJSON().policy as Policy
     if (failCurve) { await route.fulfill({ status: 503 }); return }
     if (policy === 'greedy') { slowRequested = true; await new Promise((resolve) => setTimeout(resolve, 800)) }
     await route.fulfill({ json: delayCurveMock({ scenario_id: 'tawila_2025', policy }) })
@@ -148,7 +150,7 @@ test('curve failures are isolated, retryable, and obsolete policy requests canno
   await expect(page.locator('.curve-summary')).toContainText(new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 }).format(expected.total_unmet_person_days))
 })
 
-test('Scenario Lab cancels obsolete uncertainty and never sends unsupported resource overrides', async ({ page }) => {
+test('Scenario Lab cancels obsolete uncertainty and requires confirmation before sending resource overrides', async ({ page }) => {
   const simulationRequests: SimulationRequest[] = []
   let oldEvaluationStarted = false
   let oldEvaluationCompleted = false
@@ -172,7 +174,7 @@ test('Scenario Lab cancels obsolete uncertainty and never sends unsupported reso
   await page.goto('/')
   await expect(page.getByRole('status').first()).toContainText('Showing proportional · 0h')
   await page.locator('#lab-transport').fill('.7')
-  await expect(page.getByRole('button', { name: 'Confirm Scenario', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Confirm Scenario', exact: true })).toBeEnabled()
   expect(simulationRequests).toHaveLength(1)
   await page.locator('#lab-transport').fill('1')
   await page.locator('#uncertainty-samples').fill('10')

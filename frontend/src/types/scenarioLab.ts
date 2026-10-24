@@ -6,6 +6,8 @@ export interface LabParameters {
   supplyUnits: number | null
   demandMultiplier: number | null
   transportMultiplier: number | null
+  informationLeadHours?: number | null
+  supplyMultiplier?: number
   policy: Policy
 }
 export type ParameterOrigin = 'baseline' | 'manual' | 'description'
