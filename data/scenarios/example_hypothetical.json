@@ -36,5 +36,5 @@
     "monte_carlo_transit_delay_mean_hours": 4.0,
     "monte_carlo_transit_delay_shape": 2.0
   },
-  "status_thresholds": {"adequate_min_coverage_pct": 95.0, "warning_min_coverage_pct": 80.0}
+  "status_thresholds": {"snapshot_hour": 72, "warning_window_hours": 24, "shortage_tolerance_units": 1e-6}
 }

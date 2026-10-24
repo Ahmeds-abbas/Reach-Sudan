@@ -97,8 +97,8 @@ def deterministic_explanation(g: dict) -> str:
         f"The largest shortfall is at {late['name']} ({_fmt(late['unmet_person_days'])} person-days).",
     ]
     if crit:
-        parts.append("Communities in critical status (coverage below "
-                     f"{g['status_thresholds']['warning_min_coverage_pct']:.0f}%): {', '.join(crit)}.")
+        parts.append(f"Communities in critical status at hour {g['status_thresholds']['snapshot_hour']} "
+                     f"(unmet demand in that hour): {', '.join(crit)}.")
     parts.append(
         "Population figures combine dated observations with interpolation and an assumed split across sites; supply, "
         "capacity and transit times are simulated assumptions. These are simulation outcomes, not measured deliveries."

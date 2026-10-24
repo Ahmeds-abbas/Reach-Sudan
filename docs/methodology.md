@@ -74,13 +74,9 @@ Each observation has an `observation_hour` and an `available_hour`. The conventi
 
 ## Community status
 
-`status` is reported at the snapshot hour 72. It comes from the community's simulated demand coverage over hours 0–72, including deliveries:
+`status` describes the state at the snapshot hour 72, using the same rule as `frontend/README.md`: `critical` if there is unmet demand in hour [72, 73); otherwise `warning` if any hour 73–96 has unmet demand (scheduled deliveries included); otherwise `adequate`. Deficits below 1e-6 food units count as numerical noise. The parameters are in each scenario file (`status_thresholds`).
 
-- `adequate`: at least 95%
-- `warning`: 80% to under 95%
-- `critical`: below 80%
-
-The thresholds are in each scenario file and returned as `status_thresholds`. `time_to_shortage_hours` is the first simulated hour with unmet demand, which is separate from status.
+A community can recover from an earlier shortage and be `adequate` at hour 72 while still having cumulative unmet person-days. `time_to_shortage_hours` is the first simulated hour with unmet demand, which is separate from status. `inventory_units` is the stock at the start of hour 72, after that hour's arrivals and before its demand.
 
 ## Monte Carlo (`/api/montecarlo`)
 
@@ -88,6 +84,6 @@ This is an open-loop evaluation of each policy's deterministic dispatch plan und
 
 - **Population:** each group's realised trajectory is multiplied by `exp(σZ)`. For new arrivals, σ = 0.133 = |ln(498,955 / 436,685)|, the size of a documented DTM revision of the Zamzam total. For the existing caseload, σ = 0.05 (assumed).
 - **Transit:** each community and dispatch day draws extra hours from Gamma(k = 2, mean = 6 h), rounded to whole hours. Late convoys wait for the next delivery window. Arrivals after `H` are lost to the horizon.
-- **Outputs:** the mean, standard deviation, 5th/50th/95th percentiles, CVaR95 (the mean of the worst 5% of samples), and the probability that any community is critical.
+- **Outputs:** the mean, standard deviation, 5th/50th/95th percentiles, CVaR95 (the mean of the worst 5% of samples), and the probability that any community is critical at hour 72.
 
 **This is not robust optimisation.** The plans are not optimised against these samples. A natural next step is sample-average approximation (SAA) or a CVaR-constrained LP.

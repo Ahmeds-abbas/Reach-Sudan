@@ -223,8 +223,8 @@ These notes describe how the backend implements this contract today. Pydantic mo
 | Question | Current backend behaviour |
 |---|---|
 | `arrival_hour` when nothing is delivered | `null` |
-| Evaluation time for `inventory_units` and `population` | **Agreed: hour 72** (`snapshot_hour`), after that hour's deliveries and consumption. End-of-horizon values are in `final_inventory_units` and `final_population` |
-| Evaluation basis for `status` | Simulated demand coverage over hours 0–72, including deliveries: `adequate` at least 95%, `warning` at least 80%, `critical` below 80%. Thresholds are returned in `status_thresholds`. **Pending:** the thresholds must match `frontend/README.md` |
+| Evaluation time for `inventory_units` and `population` | **Agreed: hour 72** (`snapshot_hour`). `inventory_units` is the stock at the start of hour 72, after that hour's arrivals and before its demand. End-of-horizon values are in `final_inventory_units` and `final_population` |
+| Evaluation basis for `status` | **Agreed, matching `frontend/README.md`:** `critical` if there is unmet demand in hour [72, 73); otherwise `warning` if any hour 73–96 has unmet demand (scheduled deliveries included); otherwise `adequate`. Deficits below 1e-6 food units count as numerical noise. A community can recover and be `adequate` at hour 72 while still having cumulative unmet person-days. The parameters are returned in `status_thresholds` |
 | Hourly timelines | Each community has an optional `trajectory` array sampled every 6 hours (population, demand, inventory, cumulative deliveries, cumulative unmet). The UI can ignore it |
 | Communities with no shortage | `time_to_shortage_hours: null`, `unmet_person_days: 0` |
 

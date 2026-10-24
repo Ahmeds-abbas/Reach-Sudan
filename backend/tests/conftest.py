@@ -63,7 +63,7 @@ def make_scenario(
         arrival_open=open_mask,
         forecast={"method": "perfect"},
         operations={"replan_interval_hours": 24, "heuristic_cover_hours": 48},
-        thresholds={"adequate_min_coverage_pct": 95.0, "warning_min_coverage_pct": 80.0},
+        thresholds={"snapshot_hour": 72, "warning_window_hours": 24, "shortage_tolerance_units": 1e-6},
         raw={},
     )
 
