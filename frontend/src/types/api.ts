@@ -1,18 +1,53 @@
-export interface ScenarioMetric {
-  label: string
-  value: number
-  unit: string
-}
+export type Policy = 'proportional' | 'greedy' | 'optimized'
+export type CommunityStatus = 'adequate' | 'warning' | 'critical'
 
 export interface Scenario {
   id: string
   name: string
   description: string
-  delayYears: number
-  metrics: ScenarioMetric[]
 }
 
-export interface ApiError {
-  message: string
-  status?: number
+export interface SimulationRequest {
+  scenario_id: string
+  delay_hours: number
+  policy: Policy
 }
+
+export interface Community {
+  id: string
+  name: string
+  latitude: number | null
+  longitude: number | null
+  population: number
+  inventory_units: number
+  time_to_shortage_hours: number | null
+  status: CommunityStatus
+  allocated_units: number
+  arrival_hour: number
+  unmet_person_days: number
+  projected_demand_units?: number
+}
+
+export interface SimulationResponse extends SimulationRequest {
+  total_unmet_person_days: number
+  marginal_delay_cost_per_hour: number
+  demand_coverage_pct: number
+  communities: Community[]
+  remaining_stock_units?: number
+  horizon_hours?: number
+}
+
+export interface CompareRequest {
+  scenario_id: string
+  delay_hours: number
+}
+
+export interface StrategyResult {
+  policy: Policy
+  total_unmet_person_days: number
+  demand_coverage_pct: number
+}
+
+export interface CompareResponse { strategies: StrategyResult[] }
+export interface ExplainResponse { explanation: string; source: 'gemini' | 'fallback' | 'demo' }
+export interface ScenariosResponse { scenarios: Scenario[] }
