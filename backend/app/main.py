@@ -20,6 +20,7 @@ from .schemas import (
     DelayCurveResponse,
     ExplainRequest,
     ExplainResponse,
+    HealthResponse,
     InformationMode,
     MonteCarloRequest,
     PolicyName,
@@ -28,7 +29,7 @@ from .schemas import (
     SimulateResponse,
 )
 
-log = logging.getLogger("cost_of_waiting")
+log = logging.getLogger("uvicorn.error")  # shown by uvicorn's default logging config
 
 DEFAULT_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
 
@@ -68,9 +69,10 @@ def _scenario_or_404(scenario_id: str):
         raise HTTPException(status_code=404, detail=f"Unknown scenario_id '{scenario_id}'") from None
 
 
-@app.get("/health")
+@app.get("/health", response_model=HealthResponse)
+@app.get("/api/health", response_model=HealthResponse, include_in_schema=False)
 def health() -> dict:
-    return {"status": "ok", "scenarios": sorted(load_all())}
+    return {"status": "ok"}
 
 
 @app.get("/api/scenarios", response_model=ScenariosResponse)
@@ -147,6 +149,7 @@ def provenance(scenario_id: str) -> dict:
                 "publication_date": o.publication_date, "observation_hour": o.hour,
                 "available_to_planners_from_hour": o.available_hour, "source_id": o.source_id,
                 "quoted_text": o.quoted_text, "derivation": o.derivation, "verification_status": o.verification_status,
+                "checked_against": o.checked_against, "check_notes": o.check_notes,
             }
             for o in scn.observations
         ],

@@ -2,7 +2,7 @@
 
 Gemini sees only a JSON bundle of numbers that the backend computed itself.
 The client cannot supply numbers. If GEMINI_API_KEY is missing, or the call
-fails or times out, we return a deterministic template explanation built from
+fails or times out, we return a template explanation (source "fallback") built from
 the same bundle.
 """
 
@@ -97,8 +97,8 @@ def deterministic_explanation(g: dict) -> str:
         f"The largest shortfall is at {late['name']} ({_fmt(late['unmet_person_days'])} person-days).",
     ]
     if crit:
-        parts.append("Communities in critical status (coverage below "
-                     f"{g['status_thresholds']['warning_min_coverage_pct']:.0f}%): {', '.join(crit)}.")
+        parts.append(f"Communities in critical status at hour {g['status_thresholds']['snapshot_hour']} "
+                     f"(unmet demand in that hour): {', '.join(crit)}.")
     parts.append(
         "Population figures combine dated observations with interpolation and an assumed split across sites; supply, "
         "capacity and transit times are simulated assumptions. These are simulation outcomes, not measured deliveries."
@@ -136,4 +136,4 @@ def explain(scenario_id: str, delay_hours: int, policy: str) -> dict:
     if got:
         text, model = got
         return {"explanation": text, "source": "gemini", "model": model, "grounding": grounding}
-    return {"explanation": deterministic_explanation(grounding), "source": "deterministic", "model": None, "grounding": grounding}
+    return {"explanation": deterministic_explanation(grounding), "source": "fallback", "model": None, "grounding": grounding}

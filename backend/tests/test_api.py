@@ -11,7 +11,11 @@ from app.main import app  # noqa: E402
 
 CONTRACT_COMMUNITY_FIELDS = {
     "id", "name", "latitude", "longitude", "population", "inventory_units", "time_to_shortage_hours",
-    "status", "allocated_units", "arrival_hour", "unmet_person_days",
+    "status", "allocated_units", "arrival_hour", "unmet_person_days", "projected_demand_units",
+}
+CONTRACT_SIMULATE_FIELDS = {
+    "scenario_id", "delay_hours", "policy", "total_unmet_person_days", "marginal_delay_cost_per_hour",
+    "demand_coverage_pct", "remaining_stock_units", "horizon_hours", "communities",
 }
 
 
@@ -21,9 +25,10 @@ def client():
         yield c
 
 
-def test_health(client):
-    r = client.get("/health")
-    assert r.status_code == 200 and r.json()["status"] == "ok"
+@pytest.mark.parametrize("path", ["/health", "/api/health"])
+def test_health(client, path):
+    r = client.get(path)
+    assert r.status_code == 200 and r.json() == {"status": "ok"}
 
 
 def test_scenarios(client):
@@ -39,6 +44,9 @@ def test_simulate_contract(client, policy):
     r = client.post("/api/simulate", json={"scenario_id": "tawila_2025", "delay_hours": 24, "policy": policy})
     assert r.status_code == 200
     b = r.json()
+    assert CONTRACT_SIMULATE_FIELDS <= b.keys()
+    assert b["horizon_hours"] == 168
+    assert b["remaining_stock_units"] >= 0
     assert b["scenario_id"] == "tawila_2025" and b["delay_hours"] == 24 and b["policy"] == policy
     for k in ("total_unmet_person_days", "marginal_delay_cost_per_hour", "demand_coverage_pct"):
         assert isinstance(b[k], (int, float))
@@ -46,7 +54,25 @@ def test_simulate_contract(client, policy):
     for c in b["communities"]:
         assert CONTRACT_COMMUNITY_FIELDS <= c.keys()
         assert c["status"] in {"adequate", "warning", "critical"}
+        assert c["projected_demand_units"] >= c["unmet_person_days"]
     assert sum(c["unmet_person_days"] for c in b["communities"]) == pytest.approx(b["total_unmet_person_days"], abs=1)
+
+
+def test_snapshot_convention(client):
+    from app.evaluation import run
+
+    b = client.post("/api/simulate", json={"scenario_id": "tawila_2025", "delay_hours": 10, "policy": "greedy"}).json()
+    res = run("tawila_2025", "greedy", 10)
+    for i, c in enumerate(b["communities"]):
+        assert c["snapshot_hour"] == 72
+        assert c["inventory_units"] == pytest.approx(res.inventory[i, 71] + res.arrivals[i, 72], abs=0.1)
+        expected = "critical" if res.unmet[i, 72] > 1e-6 else ("warning" if (res.unmet[i, 73:97] > 1e-6).any() else "adequate")
+        assert c["status"] == expected
+        assert c["population"] == round(res.population[i, 72])
+        if c["time_to_shortage_hours"] is None:
+            assert c["unmet_person_days"] == 0
+        if c["arrival_hour"] is not None:
+            assert c["arrival_hour"] >= 10 + c["transit_hours"]
 
 
 def test_compare_contract(client):
@@ -58,7 +84,7 @@ def test_compare_contract(client):
 
 def test_explain_fallback(client):
     b = client.post("/api/explain", json={"scenario_id": "tawila_2025", "delay_hours": 24, "policy": "optimized"}).json()
-    assert b["source"] == "deterministic"
+    assert b["source"] == "fallback"
     assert "person-days" in b["explanation"]
 
 

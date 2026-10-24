@@ -1,16 +1,10 @@
 {
-  "_note": "Source registry for data/raw/tawila_2025_observations.csv. The build environment could not download the primary PDFs or pages (egress blocked), so the quoted_text values are web-search excerpts. Each one should be checked against the primary document before it is presented as a verified figure.",
+  "_note": "Source registry for data/raw/tawila_2025_observations.csv. The build environment could not open the primary documents (egress blocked). Figures were cross-checked against independent web-search excerpts on 2026-10-24; see verification_status, checked_against and check_notes in the CSV. 'corroborated_secondary' means the same figure and date appear in at least two independent secondary excerpts, or in an excerpt of the primary page; it does NOT mean a person has opened the primary PDF.",
   "sources": {
     "ohchr_zamzam_2025": {
       "publisher": "OHCHR",
       "title": "RSF offensive on Zamzam IDP camp, El Fasher (11-13 April 2025)",
       "url": "https://www.ohchr.org/sites/default/files/documents/countries/sudan/ohchr-sudan-rapid-support-forces-zamzam-idp-camp-north-darfur-3-days-safe-refuge-offensive-april-terror-1-en.pdf"
-    },
-    "msf_tawila_2025": {
-      "publisher": "Medecins Sans Frontieres",
-      "title": "Sudan's largest displacement camp is under attack / Desperate situation for people fleeing Zamzam camp",
-      "url": "https://www.doctorswithoutborders.org/latest/sudans-largest-displacement-camp-under-attack",
-      "alt_urls": ["https://msf.org/desperate-situation-people-fleeing-zamzam-camp-sudan"]
     },
     "iom_dtm_ffa_007": {
       "publisher": "IOM Displacement Tracking Matrix",
@@ -48,6 +42,32 @@
       "title": "Tawila locality point coordinate",
       "url": "https://strauss.tacc.utexas.edu/ccaps/armedConflictLocation/show/5876279",
       "used_for": "Approximate Tawila coordinate 13.51573 N, 24.86526 E"
+    },
+    "msf_tawila_voicenote_2025": {
+      "publisher": "Medecins Sans Frontieres (voice note, Marion Ramstein), also cited by Refugees International",
+      "title": "Arrivals in Tawila on 12-13 April 2025",
+      "url": "https://www.doctorswithoutborders.org/latest/sudans-largest-displacement-camp-under-attack",
+      "alt_urls": [
+        "https://www.refugeesinternational.org/advocacy-letters/joint-statement-genocide-returns-to-darfur/"
+      ],
+      "note": "Exact publication of the 10,000 figure not confirmed; the linked MSF article is dated 15 April 2025."
+    },
+    "msf_press_2025_04_18": {
+      "publisher": "Medecins Sans Frontieres",
+      "title": "Desperate situation for Zamzam displaced people: MSF urges to lift the siege, deliver aid, protect civilians (18 April 2025)",
+      "url": "https://www.msf.org/desperate-situation-people-fleeing-zamzam-camp-sudan",
+      "alt_urls": [
+        "https://www.msf.or.ke/news-and-resources/press-release/desperate-situation-zamzam-displaced-people-msf-urges-lift-siege-0"
+      ]
+    },
+    "iom_dtm_ffa_008": {
+      "publisher": "IOM Displacement Tracking Matrix (Focused Flash Alert Update 008, as of 27 April 2025), reported by OHCHR, OCHA and ACAPS",
+      "title": "Zamzam displacement as of 27 April 2025",
+      "url": "https://www.ohchr.org/sites/default/files/documents/countries/sudan/ohchr-sudan-rapid-support-forces-zamzam-idp-camp-north-darfur-3-days-safe-refuge-offensive-april-terror-1-en.pdf",
+      "alt_urls": [
+        "https://www.unocha.org/publications/report/sudan/sudan-displacement-zamzam-camp-north-darfur-state-flash-update-no-3-2-may-2025",
+        "https://www.acaps.org/fileadmin/Data_Product/Main_media/2025029_ACAPS_Sudan_Attack_on_Zamzam_camp_.pdf"
+      ]
     }
   }
 }

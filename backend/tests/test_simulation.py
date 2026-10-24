@@ -172,3 +172,56 @@ def test_monte_carlo_reproducible():
     assert a["results"][0]["mean_unmet_person_days"] != c["results"][0]["mean_unmet_person_days"]
     for r in a["results"]:
         assert r["p5_unmet_person_days"] <= r["p50_unmet_person_days"] <= r["p95_unmet_person_days"] <= r["cvar95_unmet_person_days"] + 1e-6
+
+
+def test_snapshot_status_rules():
+    from app.evaluation import snapshot_status
+
+    def status_for(hours):
+        u = np.zeros(168)
+        u[list(hours)] = 1.0
+        return int(snapshot_status(u, 72, 24, 1e-6))
+
+    assert status_for([]) == 0  # adequate
+    assert status_for([10, 50]) == 0  # recovered before the snapshot: adequate, cumulative unmet kept elsewhere
+    assert status_for([72]) == 2  # critical: unmet in [72, 73)
+    assert status_for([73]) == 1 and status_for([96]) == 1  # warning window is hours 73..96
+    assert status_for([97]) == 0
+    u = np.zeros(168)
+    u[72] = 1e-9  # numerical noise below tolerance
+    assert int(snapshot_status(u, 72, 24, 1e-6)) == 0
+
+
+def test_arrival_before_consumption(scenario_factory):
+    # No initial stock; a delivery arriving at hour 5 must feed hour 5 itself.
+    scn = scenario_factory([10], transit=(5,), depot=1e6)
+    res = simulate(scn, GreedyUrgencyPolicy(), 0, "perfect_information")
+    assert res.arrivals[0, 5] > 0
+    assert res.unmet[0, 5] == pytest.approx(0.0)
+    assert res.unmet[0, :5].sum() == pytest.approx(50.0)
+
+
+def test_observation_sources_registered():
+    import json
+
+    from app.data_loader import DATA_DIR
+
+    registry = json.loads((DATA_DIR / "raw" / "sources.json").read_text())["sources"]
+    scn = get_scenario("tawila_2025")
+    assert scn.observations
+    for o in scn.observations:
+        assert o.source_id in registry, o.id
+        assert o.verification_status
+        assert o.checked_against
+
+
+def test_cumulative_reports_not_summed():
+    """Cumulative DTM/MSF reports are interpolated as stock levels, never added together as new arrivals."""
+    scn = get_scenario("tawila_2025")
+    for g, series in scn.group_population.items():
+        points = [o.value for o in scn.observations if o.group == g and o.value_type != "lower_bound"]
+        assert series.max() <= max(points) + 1e-6
+    # The existing caseload and the new arrivals are disjoint groups, and every community belongs to exactly one.
+    new = scn.group_population["tawila_new_arrivals"]
+    total = sum(scn.population[i] for i, c in enumerate(scn.communities) if c.group == "tawila_new_arrivals")
+    np.testing.assert_allclose(total, new)

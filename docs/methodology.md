@@ -7,7 +7,7 @@ All results are outcomes of a simulation driven by historical data. They are **n
 ## Units and time
 
 - **One food unit = one person's daily food requirement.** Demand, inventory and shipments are all in food units. A shortfall of one unit is one unmet person-day.
-- **The time step is 1 hour.** Hour `t` covers `[start + t, start + t + 1)`. All hours are relative to the scenario start (`tawila_2025`: 2025-04-16 00:00, UTC+2). The horizon `H` is 336 h (14 days).
+- **The time step is 1 hour.** Hour `t` covers `[start + t, start + t + 1)`. All hours are relative to the scenario start (`tawila_2025`: 2025-04-16 00:00, UTC+2). The evaluation horizon `H` is 168 h (7 days), fixed for every comparison (API contract v1).
 - Hourly demand is `d[i,t] = P[i,t] * r / 24`, where `r` = 1 unit per person per day (configurable).
 - The delay slider takes whole hours from 0 to 72. Because the model steps hourly, each hour of the slider is a real change to the model inputs. That does **not** mean the outcome is known to 1-hour accuracy: the inputs (population timing, logistics) are far less precise than that.
 
@@ -19,7 +19,7 @@ All results are outcomes of a simulation driven by historical data. They are **n
 3. The depot receives its inflow. If `t >= delay_hours`, the policy dispatches `y[i,t]`, which arrives at `t + L_i`.
    Dispatch is limited by the depot stock and the hourly capacity `C_t` (the daily capacity divided by 24). It is allowed only if the arrival hour falls in an open delivery window before `H`.
 
-Population: `P[i,t+1] = P[i,t] + A[i,t] - D[i,t]`. The observed series are cumulative counts of arrivals, so we interpolate the stock `P` directly. With no departure data, `D = 0` (an assumption).
+Population: `P[i,t+1] = P[i,t] + A[i,t] - D[i,t]`. DTM figures are estimates of how many Zamzam IDPs are present in a locality at a date (a stock), so we interpolate `P` directly between them. With no departure data for Tawila, `D = 0` (an assumption).
 
 ## Policies (identical constraints and information)
 
@@ -74,13 +74,9 @@ Each observation has an `observation_hour` and an `available_hour`. The conventi
 
 ## Community status
 
-`status` comes from the community's simulated demand coverage over the horizon:
+`status` describes the state at the snapshot hour 72, using the same rule as `frontend/README.md`: `critical` if there is unmet demand in hour [72, 73); otherwise `warning` if any hour 73–96 has unmet demand (scheduled deliveries included); otherwise `adequate`. Deficits below 1e-6 food units count as numerical noise. The parameters are in each scenario file (`status_thresholds`).
 
-- `adequate`: at least 95%
-- `warning`: 80% to under 95%
-- `critical`: below 80%
-
-The thresholds are in each scenario file and returned as `status_thresholds`. `time_to_shortage_hours` is the first simulated hour with unmet demand, which is separate from status.
+A community can recover from an earlier shortage and be `adequate` at hour 72 while still having cumulative unmet person-days. `time_to_shortage_hours` is the first simulated hour with unmet demand, which is separate from status. `inventory_units` is the stock at the start of hour 72, after that hour's arrivals and before its demand.
 
 ## Monte Carlo (`/api/montecarlo`)
 
@@ -88,6 +84,6 @@ This is an open-loop evaluation of each policy's deterministic dispatch plan und
 
 - **Population:** each group's realised trajectory is multiplied by `exp(σZ)`. For new arrivals, σ = 0.133 = |ln(498,955 / 436,685)|, the size of a documented DTM revision of the Zamzam total. For the existing caseload, σ = 0.05 (assumed).
 - **Transit:** each community and dispatch day draws extra hours from Gamma(k = 2, mean = 6 h), rounded to whole hours. Late convoys wait for the next delivery window. Arrivals after `H` are lost to the horizon.
-- **Outputs:** the mean, standard deviation, 5th/50th/95th percentiles, CVaR95 (the mean of the worst 5% of samples), and the probability that any community is critical.
+- **Outputs:** the mean, standard deviation, 5th/50th/95th percentiles, CVaR95 (the mean of the worst 5% of samples), and the probability that any community is critical at hour 72.
 
 **This is not robust optimisation.** The plans are not optimised against these samples. A natural next step is sample-average approximation (SAA) or a CVaR-constrained LP.
