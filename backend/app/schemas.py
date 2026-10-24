@@ -9,7 +9,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 ScenarioId = Field(..., pattern=r"^[a-z0-9_]{1,64}$", examples=["tawila_2025"])
 DelayHours = Field(..., ge=0, le=72, description="Additional response delay in whole hours (0-72).")
@@ -26,23 +26,74 @@ class InformationMode(str, Enum):
     perfect_information = "perfect_information"
 
 
+class ScenarioOverrides(BaseModel):
+    """Optional what-if changes to the scenario's SIMULATED operational assumptions.
+
+    Multipliers are relative to the scenario baseline (1.0 = unchanged). Give the
+    food supply either as a multiplier or as an absolute total, not both.
+    Historical displacement observations are never modified.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    food_supply_multiplier: float | None = Field(
+        None, ge=0.25, le=2.0, description="Scales total food the depot can dispatch over the horizon."
+    )
+    food_supply_units: float | None = Field(
+        None, ge=0, le=1e9,
+        description="Absolute food available to dispatch over the whole horizon, in person-day food units "
+        "(1 unit = one person's daily requirement). At most 2x the baseline.",
+    )
+    demand_multiplier: float | None = Field(
+        None, ge=0.25, le=2.0, description="Hypothetical scaling of population-driven food demand."
+    )
+    transport_capacity_multiplier: float | None = Field(
+        None, ge=0.25, le=2.0, description="Scales hourly dispatch (transport) capacity."
+    )
+
+    @model_validator(mode="after")
+    def _one_supply_form(self):
+        if self.food_supply_multiplier is not None and self.food_supply_units is not None:
+            raise ValueError("Give either food_supply_multiplier or food_supply_units, not both.")
+        return self
+
+
+class EffectiveParameters(BaseModel):
+    delay_hours: int | None = None
+    policy: str | None = None
+    food_supply_multiplier: float
+    food_supply_units: float
+    baseline_food_supply_units: float
+    demand_multiplier: float
+    demand_units: float
+    baseline_demand_units: float
+    transport_capacity_multiplier: float
+    transport_capacity_units_per_day: float
+    baseline_transport_capacity_units_per_day: float
+    is_baseline: bool
+    notes: list[str] = []
+
+
 class SimulateRequest(BaseModel):
     scenario_id: str = ScenarioId
     delay_hours: int = DelayHours
     policy: PolicyName
     information_mode: InformationMode = InformationMode.decision_time
+    overrides: ScenarioOverrides | None = None
 
 
 class CompareRequest(BaseModel):
     scenario_id: str = ScenarioId
     delay_hours: int = DelayHours
     information_mode: InformationMode = InformationMode.decision_time
+    overrides: ScenarioOverrides | None = None
 
 
 class ExplainRequest(BaseModel):
     scenario_id: str = ScenarioId
     delay_hours: int = DelayHours
     policy: PolicyName
+    overrides: ScenarioOverrides | None = None
 
 
 class MonteCarloRequest(BaseModel):
@@ -51,6 +102,17 @@ class MonteCarloRequest(BaseModel):
     policies: list[PolicyName] = Field(default_factory=lambda: list(PolicyName), min_length=1, max_length=3)
     n_samples: int = Field(500, ge=10, le=2000)
     seed: int = Field(42, ge=0, le=2**32 - 1)
+    overrides: ScenarioOverrides | None = None
+
+
+class DelayCurveRequest(BaseModel):
+    scenario_id: str = ScenarioId
+    policy: PolicyName = PolicyName.optimized
+    information_mode: InformationMode = InformationMode.decision_time
+    overrides: ScenarioOverrides | None = None
+    step_hours: int = Field(
+        6, ge=1, le=24, description="Delay spacing. 1 gives all 73 points; custom scenarios compute on demand."
+    )
 
 
 class TrajectoryPoint(BaseModel):
@@ -109,6 +171,8 @@ class SimulateResponse(BaseModel):
     diagnostics: dict | None = None
     status_thresholds: dict | None = None
     data_type: str | None = None
+    effective_parameters: EffectiveParameters | None = None
+    delay_impact: dict | None = None
 
 
 class StrategyResult(BaseModel):
@@ -132,6 +196,8 @@ class CompareResponse(BaseModel):
     delay_hours: int | None = None
     information_mode: InformationMode | None = None
     perfect_information_benchmark: BenchmarkResult | None = None
+    effective_parameters: EffectiveParameters | None = None
+    impact_summary: dict | None = None
 
 
 class ExplainResponse(BaseModel):
@@ -171,3 +237,5 @@ class DelayCurveResponse(BaseModel):
     policy: PolicyName
     information_mode: InformationMode
     points: list[DelayCurvePoint]
+    effective_parameters: EffectiveParameters | None = None
+    step_hours: int | None = None

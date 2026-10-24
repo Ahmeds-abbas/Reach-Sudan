@@ -14,6 +14,7 @@ import os
 
 from .data_loader import get_scenario
 from .evaluation import compare_payload, simulate_payload
+from .scenario_params import BASELINE, Params
 
 log = logging.getLogger(__name__)
 
@@ -29,10 +30,10 @@ Rules:
 - About 200-280 words, plain prose, no headings, no bullet lists."""
 
 
-def build_grounding(scenario_id: str, delay_hours: int, policy: str) -> dict:
+def build_grounding(scenario_id: str, delay_hours: int, policy: str, params: Params = BASELINE) -> dict:
     scn = get_scenario(scenario_id)
-    sim = simulate_payload(scenario_id, delay_hours, policy)
-    cmp = compare_payload(scenario_id, delay_hours)
+    sim = simulate_payload(scenario_id, delay_hours, policy, params=params)
+    cmp = compare_payload(scenario_id, delay_hours, params=params)
     return {
         "scenario": {
             "id": scn.id,
@@ -45,6 +46,7 @@ def build_grounding(scenario_id: str, delay_hours: int, policy: str) -> dict:
         },
         "selected_policy": policy,
         "delay_hours": delay_hours,
+        "effective_parameters": sim["effective_parameters"],
         "information_mode": "decision_time (planners only see observations published before each decision)",
         "result": {
             "total_unmet_person_days": sim["total_unmet_person_days"],
@@ -130,8 +132,8 @@ def gemini_explanation(grounding: dict) -> tuple[str, str] | None:
         return None
 
 
-def explain(scenario_id: str, delay_hours: int, policy: str) -> dict:
-    grounding = build_grounding(scenario_id, delay_hours, policy)
+def explain(scenario_id: str, delay_hours: int, policy: str, params: Params = BASELINE) -> dict:
+    grounding = build_grounding(scenario_id, delay_hours, policy, params)
     got = gemini_explanation(grounding)
     if got:
         text, model = got

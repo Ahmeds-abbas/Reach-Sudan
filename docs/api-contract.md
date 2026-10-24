@@ -257,3 +257,84 @@ These notes describe how the backend implements this contract today. Pydantic mo
 ### CORS
 
 The allowlist is the `ALLOWED_ORIGINS` environment variable. It defaults to `http://localhost:5173,http://127.0.0.1:5173`. Add the deployed frontend origin there.
+
+---
+
+## v2: Humanitarian Scenario Lab
+
+All v2 additions are **optional**. A request without the new fields behaves exactly as in v1.
+
+### Scenario overrides (Stage 1)
+
+`POST /api/simulate`, `/api/compare`, `/api/explain`, `/api/montecarlo` and the new `POST /api/delay-curve` accept an optional `overrides` object:
+
+```json
+{
+  "scenario_id": "tawila_2025",
+  "delay_hours": 36,
+  "policy": "optimized",
+  "overrides": {
+    "food_supply_multiplier": 0.8,
+    "demand_multiplier": 1.2,
+    "transport_capacity_multiplier": 0.7
+  }
+}
+```
+
+| Field | Range | What it changes in the optimisation |
+|---|---|---|
+| `food_supply_multiplier` | 0.25–2.0 | The depot's initial stock and its inflow schedule are both scaled, so total food available to dispatch changes by this factor (the LP's stock constraint). Food already in communities at hour 0 is not scaled |
+| `food_supply_units` | 0 to 2× baseline | The same, given as an absolute total over the 7 days in **person-day food units** (1 unit = one person's daily ration, not kg, trucks or packages). Converted to the equivalent multiplier. Use this **or** the multiplier, not both |
+| `demand_multiplier` | 0.25–2.0 | **Hypothetical** scaling of population-driven demand, and of the counts planners observe. The historical observation files are never modified |
+| `transport_capacity_multiplier` | 0.25–2.0 | Hourly dispatch (truck) capacity |
+
+`delay_hours` (the earliest dispatch hour) and `policy` stay top-level fields as in v1. The horizon is always 168 hours.
+
+**Validation** returns `422` with a readable `detail` when:
+- a value is out of range,
+- an override field is unknown (e.g. `"trucks"`),
+- both supply forms are given, or
+- the absolute supply exceeds 2× the baseline.
+
+Every response now includes **`effective_parameters`**, the values actually used:
+
+```json
+"effective_parameters": {
+  "delay_hours": 36, "policy": "optimized",
+  "food_supply_multiplier": 0.8, "food_supply_units": 3680000.0, "baseline_food_supply_units": 4600000.0,
+  "demand_multiplier": 1.2, "demand_units": 3701546.9, "baseline_demand_units": 3084622.4,
+  "transport_capacity_multiplier": 0.7, "transport_capacity_units_per_day": 336000.0,
+  "baseline_transport_capacity_units_per_day": 480000.0,
+  "is_baseline": false,
+  "notes": ["Food supply differs from the baseline: a hypothetical operational assumption.", "..."]
+}
+```
+
+Results are cached per (scenario, policy, delay, information mode, effective parameters), so customised runs never reuse baseline results. A cold customised request takes about 0.2–0.3 s.
+
+### New response fields
+
+- **`/api/simulate` → `delay_impact`:** `unmet_person_days_per_extra_hour` and `people_missing_a_full_day_of_food_per_extra_hour` (the same number, phrased for audiences), plus a note that this is a modelled food gap, not a mortality estimate.
+- **`/api/compare` → `impact_summary`:** for the optimizer against proportional and against greedy, it gives:
+  - `unmet_person_days_avoided` (can be negative)
+  - `pct_reduction`
+  - `equivalent_people_fully_fed_for_horizon` (person-days ÷ 7)
+  - `weighted_unmet_person_days_avoided`
+  - a `note`. Display it next to the numbers.
+- **`/api/montecarlo`:** adds `p10_unmet_person_days`, `p90_unmet_person_days` and `histogram_counts` to each result. The top level adds `histogram_bin_edges` (bins shared across policies), `interval_note` and `effective_parameters`.
+
+### `POST /api/delay-curve`
+
+This is the delay curve for a customised scenario. The `GET` version is unchanged.
+
+```json
+{"scenario_id": "tawila_2025", "policy": "optimized", "step_hours": 6,
+ "overrides": {"transport_capacity_multiplier": 0.8}}
+```
+
+It returns points at delays 0, 6, …, 72 (72 is always included), each with `marginal_delay_cost_per_hour` averaged over the step. `step_hours` ranges from 1 to 24, defaulting to 6, which takes about 1.5 s for a new custom scenario. A step of 1 gives all 73 points but takes about 20 s cold for the optimizer.
+
+### Reading the results honestly
+
+- The optimizer minimises **priority-weighted** unmet need (new arrivals weigh 1.5×). Under some overrides, such as capacity at 0.7, it lowers the weighted total while the unweighted total ends up slightly above greedy's. Show both numbers.
+- Under scarce supply with decision-time information, the optimizer can do worse than greedy. It commits food based on a forecast that overshoots after DTM's 17 April count, so food gets stranded at reception sites. With perfect information it is always best. This is a finding about the value of timely data, not a bug (see `docs/methodology.md`).

@@ -12,8 +12,9 @@ import numpy as np
 
 from .allocation import OptimizedPolicy
 from .baselines import GreedyUrgencyPolicy, ProportionalPolicy
-from .data_loader import Scenario, get_scenario
+from .data_loader import Scenario
 from .forecasting import DECISION_TIME, PERFECT, forecast_population
+from .scenario_params import BASELINE, BASELINE_KEY, Params, effective_parameters, variant
 from .simulation import SimulationResult, roll_inventory, simulate
 
 MAX_DELAY_HOURS = 72
@@ -31,12 +32,18 @@ def make_policy(name: str):
     return POLICIES[name]()
 
 
-@lru_cache(maxsize=2048)
-def run(scenario_id: str, policy: str, delay_hours: int, mode: str = DECISION_TIME) -> SimulationResult:
-    """Deterministic, cached simulation. Results are reproducible (no randomness)."""
+@lru_cache(maxsize=4096)
+def run(
+    scenario_id: str, policy: str, delay_hours: int, mode: str = DECISION_TIME, params_key: tuple = BASELINE_KEY
+) -> SimulationResult:
+    """Deterministic, cached simulation. Results are reproducible (no randomness).
+
+    ``params_key`` (from ``Params.key()``) is part of the cache key, so a modified
+    scenario never reuses a baseline result.
+    """
     if not 0 <= delay_hours <= MAX_DELAY_HOURS + 1:
         raise ValueError("delay_hours out of range")
-    scn = get_scenario(scenario_id)
+    scn = variant(scenario_id, params_key)
     pol = make_policy(policy)
     res = simulate(scn, pol, delay_hours, mode)
     if isinstance(pol, OptimizedPolicy):
@@ -44,7 +51,9 @@ def run(scenario_id: str, policy: str, delay_hours: int, mode: str = DECISION_TI
     return res
 
 
-def marginal_delay_cost(scenario_id: str, policy: str, delay_hours: int, mode: str = DECISION_TIME) -> tuple[float, str]:
+def marginal_delay_cost(
+    scenario_id: str, policy: str, delay_hours: int, mode: str = DECISION_TIME, params_key: tuple = BASELINE_KEY
+) -> tuple[float, str]:
     """One-hour finite difference of total unmet person-days.
 
     Forward difference cost(d+1) - cost(d) for d < 72. At d = 72 we use the
@@ -55,7 +64,8 @@ def marginal_delay_cost(scenario_id: str, policy: str, delay_hours: int, mode: s
         hi, lo, conv = delay_hours + 1, delay_hours, "forward"
     else:
         hi, lo, conv = delay_hours, delay_hours - 1, "backward"
-    return run(scenario_id, policy, hi, mode).total_unmet - run(scenario_id, policy, lo, mode).total_unmet, conv
+    cost = lambda d: run(scenario_id, policy, d, mode, params_key).total_unmet  # noqa: E731
+    return cost(hi) - cost(lo), conv
 
 
 def snapshot_hour(scn: Scenario) -> int:
@@ -179,10 +189,53 @@ def diagnostics(scn: Scenario, res: SimulationResult) -> dict:
     }
 
 
-def simulate_payload(scenario_id: str, delay_hours: int, policy: str, mode: str = DECISION_TIME) -> dict:
-    scn = get_scenario(scenario_id)
-    res = run(scenario_id, policy, delay_hours, mode)
-    marginal, convention = marginal_delay_cost(scenario_id, policy, delay_hours, mode)
+def delay_impact(scn: Scenario, marginal: float) -> dict:
+    """Plain-language reading of the marginal delay cost (model units only)."""
+    return {
+        "unmet_person_days_per_extra_hour": round(marginal, 1),
+        "people_missing_a_full_day_of_food_per_extra_hour": round(marginal),
+        "note": "One unmet person-day is one person without one day's food ration in the model. "
+        "This is a simulated food gap, not a mortality or health-outcome estimate.",
+    }
+
+
+def impact_summary(scn: Scenario, results: dict[str, SimulationResult]) -> dict:
+    """How much the optimizer changes the modelled food gap relative to each baseline policy."""
+    days = scn.horizon / 24.0
+    opt = results["optimized"]
+    comparisons = []
+    for ref in ("proportional", "greedy"):
+        r = results[ref].total_unmet
+        avoided = r - opt.total_unmet
+        w_avoided = results[ref].weighted_unmet - opt.weighted_unmet
+        comparisons.append(
+            {
+                "policy": "optimized",
+                "reference_policy": ref,
+                "unmet_person_days_avoided": round(avoided, 1),
+                "pct_reduction": round(100.0 * avoided / r, 2) if r > 0 else 0.0,
+                "equivalent_people_fully_fed_for_horizon": round(avoided / days),
+                "weighted_unmet_person_days_avoided": round(w_avoided, 1),
+            }
+        )
+    return {
+        "horizon_days": days,
+        "comparisons": comparisons,
+        "note": f"Equivalence: X person-days avoided = X/{days:g} people receiving every daily ration for the whole "
+        f"{days:g}-day horizon. Negative values mean the optimizer did worse. The optimizer minimises priority-weighted "
+        "unmet need (new arrivals weigh 1.5x), so it can trade a small rise in the unweighted total for a larger fall "
+        "in the weighted one. These are simulation outcomes under "
+        "simulated logistics, not measured deliveries or lives saved.",
+    }
+
+
+def simulate_payload(
+    scenario_id: str, delay_hours: int, policy: str, mode: str = DECISION_TIME, params: Params = BASELINE
+) -> dict:
+    key = params.key()
+    scn = variant(scenario_id, key)
+    res = run(scenario_id, policy, delay_hours, mode, key)
+    marginal, convention = marginal_delay_cost(scenario_id, policy, delay_hours, mode, key)
     return {
         "scenario_id": scenario_id,
         "delay_hours": delay_hours,
@@ -202,14 +255,21 @@ def simulate_payload(scenario_id: str, delay_hours: int, policy: str, mode: str 
         "diagnostics": diagnostics(scn, res),
         "status_thresholds": scn.thresholds,
         "data_type": scn.data_type,
+        "effective_parameters": effective_parameters(scenario_id, params, delay_hours, policy),
+        "delay_impact": delay_impact(scn, marginal),
     }
 
 
-def compare_payload(scenario_id: str, delay_hours: int, mode: str = DECISION_TIME) -> dict:
+def compare_payload(
+    scenario_id: str, delay_hours: int, mode: str = DECISION_TIME, params: Params = BASELINE
+) -> dict:
+    key = params.key()
+    scn = variant(scenario_id, key)
     strategies = []
+    results = {}
     for name in POLICIES:
-        res = run(scenario_id, name, delay_hours, mode)
-        marginal, _ = marginal_delay_cost(scenario_id, name, delay_hours, mode)
+        res = results[name] = run(scenario_id, name, delay_hours, mode, key)
+        marginal, _ = marginal_delay_cost(scenario_id, name, delay_hours, mode, key)
         strategies.append(
             {
                 "policy": name,
@@ -219,7 +279,7 @@ def compare_payload(scenario_id: str, delay_hours: int, mode: str = DECISION_TIM
                 "marginal_delay_cost_per_hour": round(marginal, 1),
             }
         )
-    bench = run(scenario_id, "optimized", delay_hours, PERFECT)
+    bench = run(scenario_id, "optimized", delay_hours, PERFECT, key)
     return {
         "scenario_id": scenario_id,
         "delay_hours": delay_hours,
@@ -231,14 +291,20 @@ def compare_payload(scenario_id: str, delay_hours: int, mode: str = DECISION_TIM
             "demand_coverage_pct": round(bench.coverage_pct, 2),
             "weighted_unmet_person_days": round(bench.weighted_unmet, 1),
         },
+        "effective_parameters": effective_parameters(scenario_id, params, delay_hours, None),
+        "impact_summary": impact_summary(scn, results),
     }
 
 
-@lru_cache(maxsize=64)
-def delay_curve(scenario_id: str, policy: str, mode: str = DECISION_TIME) -> tuple[tuple[int, float, float], ...]:
+@lru_cache(maxsize=256)
+def delay_curve(
+    scenario_id: str, policy: str, mode: str = DECISION_TIME, params_key: tuple = BASELINE_KEY, step_hours: int = 1
+) -> tuple[tuple[int, float, float], ...]:
+    """(delay, unmet, coverage) for delays 0, step, 2*step, ... and always 72."""
+    delays = sorted(set(range(0, MAX_DELAY_HOURS + 1, step_hours)) | {MAX_DELAY_HOURS})
     rows = []
-    for d in range(MAX_DELAY_HOURS + 1):
-        r = run(scenario_id, policy, d, mode)
+    for d in delays:
+        r = run(scenario_id, policy, d, mode, params_key)
         rows.append((d, r.total_unmet, r.coverage_pct))
     return tuple(rows)
 
@@ -255,7 +321,15 @@ def _next_open(open_mask: np.ndarray) -> np.ndarray:
     return out
 
 
-def monte_carlo(scenario_id: str, delay_hours: int, policies: list[str], n_samples: int = 500, seed: int = 42, mode: str = DECISION_TIME) -> dict:
+def monte_carlo(
+    scenario_id: str,
+    delay_hours: int,
+    policies: list[str],
+    n_samples: int = 500,
+    seed: int = 42,
+    mode: str = DECISION_TIME,
+    params: Params = BASELINE,
+) -> dict:
     """Evaluate each policy's deterministic dispatch plan (open loop) under sampled uncertainty.
 
     Uncertainty sources (common random numbers across policies):
@@ -268,7 +342,8 @@ def monte_carlo(scenario_id: str, delay_hours: int, policies: list[str], n_sampl
     This evaluates plans under uncertainty. It is not robust or stochastic
     optimisation, because the plans were not optimised against these scenarios.
     """
-    scn = get_scenario(scenario_id)
+    key = params.key()
+    scn = variant(scenario_id, key)
     n, H = scn.n, scn.horizon
     ops = scn.operations
     rng = np.random.default_rng(seed)
@@ -287,8 +362,9 @@ def monte_carlo(scenario_id: str, delay_hours: int, policies: list[str], n_sampl
     sample_idx = np.arange(n_samples)
 
     results = []
+    all_totals = {}
     for name in policies:
-        det = run(scenario_id, name, delay_hours, mode)
+        det = run(scenario_id, name, delay_hours, mode, key)
         arrivals = np.zeros((n_samples, n, H))
         for i in range(n):
             for s in np.nonzero(det.dispatch[i] > 1e-9)[0]:
@@ -305,6 +381,7 @@ def monte_carlo(scenario_id: str, delay_hours: int, policies: list[str], n_sampl
         status = snapshot_status(unmet, snapshot_hour(scn), int(scn.thresholds.get("warning_window_hours", WARNING_WINDOW_HOURS)), shortage_tolerance(scn))
         critical = status == 2
         worst = np.sort(totals)[-max(1, int(np.ceil(0.05 * n_samples))):]
+        all_totals[name] = totals
         results.append(
             {
                 "policy": name,
@@ -312,6 +389,8 @@ def monte_carlo(scenario_id: str, delay_hours: int, policies: list[str], n_sampl
                 "mean_unmet_person_days": round(float(totals.mean()), 1),
                 "std_unmet_person_days": round(float(totals.std(ddof=1)) if n_samples > 1 else 0.0, 1),
                 "p5_unmet_person_days": round(float(np.percentile(totals, 5)), 1),
+                "p10_unmet_person_days": round(float(np.percentile(totals, 10)), 1),
+                "p90_unmet_person_days": round(float(np.percentile(totals, 90)), 1),
                 "p50_unmet_person_days": round(float(np.percentile(totals, 50)), 1),
                 "p95_unmet_person_days": round(float(np.percentile(totals, 95)), 1),
                 "cvar95_unmet_person_days": round(float(worst.mean()), 1),
@@ -329,6 +408,11 @@ def monte_carlo(scenario_id: str, delay_hours: int, policies: list[str], n_sampl
                 ],
             }
         )
+    # Chart-ready histogram with bins shared across policies so distributions overlay directly.
+    edges = np.histogram_bin_edges(np.concatenate(list(all_totals.values())), bins=20)
+    for r in results:
+        counts, _ = np.histogram(all_totals[r["policy"]], bins=edges)
+        r["histogram_counts"] = counts.tolist()
     return {
         "scenario_id": scenario_id,
         "delay_hours": delay_hours,
@@ -342,5 +426,9 @@ def monte_carlo(scenario_id: str, delay_hours: int, policies: list[str], n_sampl
             "transit_delay_mean_hours": mean,
             "transit_delay_gamma_shape": k,
         },
+        "histogram_bin_edges": [round(float(e), 1) for e in edges],
+        "interval_note": "Percentiles describe the spread of simulated outcomes under the assumed distributions. "
+        "They are not calibrated confidence intervals.",
+        "effective_parameters": effective_parameters(scenario_id, params, delay_hours, None),
         "results": results,
     }

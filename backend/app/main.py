@@ -14,9 +14,11 @@ from . import evaluation
 from .data_loader import get_scenario, load_all
 from .forecasting import forecast_vintages
 from .gemini import explain
+from .scenario_params import BASELINE, Params, effective_parameters, resolve
 from .schemas import (
     CompareRequest,
     CompareResponse,
+    DelayCurveRequest,
     DelayCurveResponse,
     ExplainRequest,
     ExplainResponse,
@@ -69,6 +71,17 @@ def _scenario_or_404(scenario_id: str):
         raise HTTPException(status_code=404, detail=f"Unknown scenario_id '{scenario_id}'") from None
 
 
+def _params(scenario_id: str, overrides) -> Params:
+    """Validate the scenario and resolve overrides into effective multipliers (404 / 422 on bad input)."""
+    scn = _scenario_or_404(scenario_id)
+    if overrides is None:
+        return BASELINE
+    try:
+        return resolve(scn, overrides.model_dump(exclude_none=True))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
 @app.get("/health", response_model=HealthResponse)
 @app.get("/api/health", response_model=HealthResponse, include_in_schema=False)
 def health() -> dict:
@@ -95,20 +108,22 @@ def scenarios() -> dict:
 
 @app.post("/api/simulate", response_model=SimulateResponse)
 def simulate(req: SimulateRequest) -> dict:
-    _scenario_or_404(req.scenario_id)
-    return evaluation.simulate_payload(req.scenario_id, req.delay_hours, req.policy.value, req.information_mode.value)
+    params = _params(req.scenario_id, req.overrides)
+    return evaluation.simulate_payload(
+        req.scenario_id, req.delay_hours, req.policy.value, req.information_mode.value, params
+    )
 
 
 @app.post("/api/compare", response_model=CompareResponse)
 def compare(req: CompareRequest) -> dict:
-    _scenario_or_404(req.scenario_id)
-    return evaluation.compare_payload(req.scenario_id, req.delay_hours, req.information_mode.value)
+    params = _params(req.scenario_id, req.overrides)
+    return evaluation.compare_payload(req.scenario_id, req.delay_hours, req.information_mode.value, params)
 
 
 @app.post("/api/explain", response_model=ExplainResponse)
 def explain_endpoint(req: ExplainRequest) -> dict:
-    _scenario_or_404(req.scenario_id)
-    return explain(req.scenario_id, req.delay_hours, req.policy.value)
+    params = _params(req.scenario_id, req.overrides)
+    return explain(req.scenario_id, req.delay_hours, req.policy.value, params)
 
 
 @app.get("/api/delay-curve", response_model=DelayCurveResponse)
@@ -118,21 +133,41 @@ def delay_curve(
     information_mode: InformationMode = InformationMode.decision_time,
 ) -> dict:
     _scenario_or_404(scenario_id)
-    rows = evaluation.delay_curve(scenario_id, policy.value, information_mode.value)
+    return _delay_curve_payload(scenario_id, policy, information_mode, BASELINE, 1)
+
+
+@app.post("/api/delay-curve", response_model=DelayCurveResponse)
+def delay_curve_custom(req: DelayCurveRequest) -> dict:
+    """Delay curve for a customised scenario. Points are spaced ``step_hours`` apart (72 is always included)."""
+    params = _params(req.scenario_id, req.overrides)
+    return _delay_curve_payload(req.scenario_id, req.policy, req.information_mode, params, req.step_hours)
+
+
+def _delay_curve_payload(scenario_id, policy, information_mode, params, step_hours) -> dict:
+    rows = evaluation.delay_curve(scenario_id, policy.value, information_mode.value, params.key(), step_hours)
     points = []
     for k, (d, unmet, cov) in enumerate(rows):
-        marginal = rows[k + 1][1] - unmet if k + 1 < len(rows) else unmet - rows[k - 1][1]
+        if k + 1 < len(rows):
+            marginal = (rows[k + 1][1] - unmet) / (rows[k + 1][0] - d)
+        else:
+            marginal = (unmet - rows[k - 1][1]) / (d - rows[k - 1][0])
         points.append(
             {"delay_hours": d, "total_unmet_person_days": round(unmet, 1), "demand_coverage_pct": round(cov, 2),
              "marginal_delay_cost_per_hour": round(marginal, 1)}
         )
-    return {"scenario_id": scenario_id, "policy": policy, "information_mode": information_mode, "points": points}
+    return {
+        "scenario_id": scenario_id, "policy": policy, "information_mode": information_mode, "points": points,
+        "effective_parameters": effective_parameters(scenario_id, params, None, policy.value),
+        "step_hours": step_hours,
+    }
 
 
 @app.post("/api/montecarlo")
 def montecarlo(req: MonteCarloRequest) -> dict:
-    _scenario_or_404(req.scenario_id)
-    return evaluation.monte_carlo(req.scenario_id, req.delay_hours, [p.value for p in req.policies], req.n_samples, req.seed)
+    params = _params(req.scenario_id, req.overrides)
+    return evaluation.monte_carlo(
+        req.scenario_id, req.delay_hours, [p.value for p in req.policies], req.n_samples, req.seed, params=params
+    )
 
 
 @app.get("/api/scenarios/{scenario_id}/provenance")
