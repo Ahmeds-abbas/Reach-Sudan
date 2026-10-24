@@ -31,7 +31,7 @@ from .schemas import (
 
 log = logging.getLogger("uvicorn.error")  # shown by uvicorn's default logging config
 
-DEFAULT_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
+DEFAULT_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174"
 
 
 def _warm_cache() -> None:
