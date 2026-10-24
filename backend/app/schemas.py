@@ -115,6 +115,41 @@ class DelayCurveRequest(BaseModel):
     )
 
 
+class ParseScenarioRequest(BaseModel):
+    scenario_id: str = ScenarioId
+    text: str = Field(..., min_length=3, max_length=1000, description="Plain-language description (max 1000 characters).")
+
+
+class ExtractedParameters(BaseModel):
+    delay_hours: int | None = None
+    food_supply_units: float | None = None
+    food_supply_multiplier: float | None = None
+    demand_multiplier: float | None = None
+    transport_capacity_multiplier: float | None = None
+    policy: PolicyName | None = None
+
+
+class ProposedRequest(BaseModel):
+    scenario_id: str
+    delay_hours: int
+    policy: PolicyName
+    overrides: dict
+
+
+class ParseScenarioResponse(BaseModel):
+    scenario_id: str
+    extracted_parameters: ExtractedParameters
+    evidence: dict[str, str]
+    missing_fields: list[str]
+    assumptions: list[str]
+    ambiguities: list[str]
+    unsupported: list[str]
+    requires_confirmation: bool
+    proposed_request: ProposedRequest
+    source: Literal["gemini", "rules"]
+    gemini_status: Literal["ok", "not_configured", "failed", "invalid_output"]
+
+
 class TrajectoryPoint(BaseModel):
     hour: int
     population: float

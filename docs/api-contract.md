@@ -338,3 +338,48 @@ It returns points at delays 0, 6, …, 72 (72 is always included), each with `ma
 
 - The optimizer minimises **priority-weighted** unmet need (new arrivals weigh 1.5×). Under some overrides, such as capacity at 0.7, it lowers the weighted total while the unweighted total ends up slightly above greedy's. Show both numbers.
 - Under scarce supply with decision-time information, the optimizer can do worse than greedy. It commits food based on a forecast that overshoots after DTM's 17 April count, so food gets stranded at reception sites. With perfect information it is always best. This is a finding about the value of timely data, not a bug (see `docs/methodology.md`).
+
+### `POST /api/parse-scenario` (Stage 2)
+
+This turns plain language into **proposed** parameters. It never runs the model: the user reviews and edits the proposal, and the frontend then sends `proposed_request` to `/api/simulate`.
+
+Request (`text` is 3–1000 characters):
+```json
+{"scenario_id": "tawila_2025",
+ "text": "We have 150,000 daily food rations, deliveries may be delayed by 36 hours, and we have 30% less transport capacity than usual."}
+```
+
+Response:
+```json
+{
+  "scenario_id": "tawila_2025",
+  "extracted_parameters": {"delay_hours": 36, "food_supply_units": 150000.0, "food_supply_multiplier": null,
+                           "demand_multiplier": null, "transport_capacity_multiplier": 0.7, "policy": null},
+  "evidence": {"delay": "delayed by 36 hours", "food supply": "150,000 daily food rations",
+               "transport capacity": "30% less transport capacity"},
+  "missing_fields": ["demand_multiplier", "policy"],
+  "assumptions": ["150,000 rations interpreted as the TOTAL food available over the 7-day horizon ...",
+                  "That is 3.3% of the baseline supply (4,600,000 units).", "..."],
+  "ambiguities": [],
+  "unsupported": [],
+  "requires_confirmation": true,
+  "proposed_request": {"scenario_id": "tawila_2025", "delay_hours": 36, "policy": "optimized",
+                       "overrides": {"food_supply_units": 150000.0, "transport_capacity_multiplier": 0.7}},
+  "source": "gemini",
+  "gemini_status": "ok"
+}
+```
+
+- **`source`:** `"gemini"`, or `"rules"` (the built-in parser for simple phrasings, used when Gemini is not configured or fails). `gemini_status` gives the reason: `ok`, `not_configured`, `failed` or `invalid_output`.
+- **Safeguards:**
+  - Every value needs a verbatim quote from the text (`evidence`). Values Gemini suggests without one are dropped and listed in `ambiguities`.
+  - All conversions are done by the backend and listed in `assumptions`: percentages become multipliers, days become hours, and "N rations per day" becomes N × 7.
+  - Out-of-range values are not applied and are listed in `unsupported`.
+  - Vague phrases ("a few trucks") are never turned into numbers.
+  - Places other than Tawila are reported in `unsupported`.
+- **Missing fields** fall back to the baseline (delay 0, policy `optimized`), and each fallback is listed in `assumptions`.
+- **Units:** "N daily food rations" means N rations in total (one ration = one person-day). Only an explicit "per day" multiplies by 7.
+
+### `GET /api/gemini/status`
+
+Returns `{"sdk_installed": true, "api_key_configured": false, "model": "gemini-flash-latest", "fallbacks": "..."}`. It never returns the key.

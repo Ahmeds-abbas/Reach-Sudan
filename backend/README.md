@@ -20,7 +20,7 @@ Reproduce and validate the published results (writes `docs/results.md` and `data
 cd backend && python -m scripts.reproduce_results
 ```
 
-Environment variables (see `.env.example`):
+Environment variables (see `.env.example`). For local development, put them in `backend/.env`, which is loaded automatically at startup. Real environment variables take precedence. `.env` is git-ignored. Check the setup with `GET /api/gemini/status`, which never reveals the key.
 
 - `GEMINI_API_KEY`: optional. Without it, `/api/explain` returns a template explanation with `source: "fallback"`.
 - `GEMINI_MODEL`

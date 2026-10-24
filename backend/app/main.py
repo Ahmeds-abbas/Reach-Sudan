@@ -6,6 +6,14 @@ import logging
 import os
 import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
+
+try:  # load backend/.env for local development; real environment variables take precedence
+    from dotenv import load_dotenv
+
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
+except ImportError:  # pragma: no cover
+    pass
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,6 +23,7 @@ from .data_loader import get_scenario, load_all
 from .forecasting import forecast_vintages
 from .gemini import explain
 from .scenario_params import BASELINE, Params, effective_parameters, resolve
+from .scenario_parser import parse_scenario
 from .schemas import (
     CompareRequest,
     CompareResponse,
@@ -25,6 +34,8 @@ from .schemas import (
     HealthResponse,
     InformationMode,
     MonteCarloRequest,
+    ParseScenarioRequest,
+    ParseScenarioResponse,
     PolicyName,
     ScenariosResponse,
     SimulateRequest,
@@ -168,6 +179,30 @@ def montecarlo(req: MonteCarloRequest) -> dict:
     return evaluation.monte_carlo(
         req.scenario_id, req.delay_hours, [p.value for p in req.policies], req.n_samples, req.seed, params=params
     )
+
+
+@app.post("/api/parse-scenario", response_model=ParseScenarioResponse)
+def parse_scenario_endpoint(req: ParseScenarioRequest) -> dict:
+    """Turn a plain-language description into PROPOSED parameters. Never runs the model; always needs confirmation."""
+    _scenario_or_404(req.scenario_id)
+    return parse_scenario(req.scenario_id, req.text)
+
+
+@app.get("/api/gemini/status")
+def gemini_status() -> dict:
+    """Whether Gemini is configured on the server (never reveals the key)."""
+    try:
+        import google.genai  # noqa: F401
+
+        sdk = True
+    except ImportError:  # pragma: no cover
+        sdk = False
+    return {
+        "sdk_installed": sdk,
+        "api_key_configured": bool(os.getenv("GEMINI_API_KEY")),
+        "model": os.getenv("GEMINI_MODEL", "gemini-flash-latest"),
+        "fallbacks": "Explanations fall back to a template; scenario parsing falls back to a rule-based parser.",
+    }
 
 
 @app.get("/api/scenarios/{scenario_id}/provenance")
