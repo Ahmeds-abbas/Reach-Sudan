@@ -2,7 +2,7 @@
 
 Gemini sees only a JSON bundle of numbers that the backend computed itself.
 The client cannot supply numbers. If GEMINI_API_KEY is missing, or the call
-fails or times out, we return a deterministic template explanation built from
+fails or times out, we return a template explanation (source "fallback") built from
 the same bundle.
 """
 
@@ -136,4 +136,4 @@ def explain(scenario_id: str, delay_hours: int, policy: str) -> dict:
     if got:
         text, model = got
         return {"explanation": text, "source": "gemini", "model": model, "grounding": grounding}
-    return {"explanation": deterministic_explanation(grounding), "source": "deterministic", "model": None, "grounding": grounding}
+    return {"explanation": deterministic_explanation(grounding), "source": "fallback", "model": None, "grounding": grounding}

@@ -5,7 +5,7 @@
   "data_type": "historical_replay",
   "timezone_offset_hours": 2,
   "start_time": "2025-04-16T00:00:00+02:00",
-  "horizon_hours": 336,
+  "horizon_hours": 168,
   "ration_units_per_person_per_day": 1.0,
   "observations_file": "raw/tawila_2025_observations.csv",
   "observation_time_convention": "An observation is timestamped at 12:00 local time on its observed_end date. Event-onset assumptions are timestamped at 00:00 on observed_start.",

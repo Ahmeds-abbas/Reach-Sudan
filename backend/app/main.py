@@ -20,6 +20,7 @@ from .schemas import (
     DelayCurveResponse,
     ExplainRequest,
     ExplainResponse,
+    HealthResponse,
     InformationMode,
     MonteCarloRequest,
     PolicyName,
@@ -68,9 +69,10 @@ def _scenario_or_404(scenario_id: str):
         raise HTTPException(status_code=404, detail=f"Unknown scenario_id '{scenario_id}'") from None
 
 
-@app.get("/health")
+@app.get("/health", response_model=HealthResponse)
+@app.get("/api/health", response_model=HealthResponse, include_in_schema=False)
 def health() -> dict:
-    return {"status": "ok", "scenarios": sorted(load_all())}
+    return {"status": "ok"}
 
 
 @app.get("/api/scenarios", response_model=ScenariosResponse)

@@ -16,7 +16,7 @@ On startup the server precomputes all 73 delays × 3 policies (about 1 minute in
 
 Environment variables (see `.env.example`):
 
-- `GEMINI_API_KEY`: optional. Without it, `/api/explain` returns a deterministic explanation.
+- `GEMINI_API_KEY`: optional. Without it, `/api/explain` returns a template explanation with `source: "fallback"`.
 - `GEMINI_MODEL`
 - `ALLOWED_ORIGINS`: the CORS allowlist.
 - `WARM_CACHE`
@@ -34,15 +34,17 @@ The container listens on `$PORT`, so it works on Render, Railway, Fly or Cloud R
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/health` | |
+| GET | `/health` | `{"status": "ok"}`. Also served at `/api/health` |
 | GET | `/api/scenarios` | Returns `{ "scenarios": [...] }`: an object, **not** a bare array |
 | POST | `/api/simulate` | `{scenario_id, delay_hours (0–72 int), policy}`. Optional `information_mode`: `decision_time` (default) or `perfect_information` |
 | POST | `/api/compare` | `{scenario_id, delay_hours}`. Also returns `perfect_information_benchmark` (hindsight bound) |
-| POST | `/api/explain` | `{scenario_id, delay_hours, policy}`. Recomputes server-side and returns `source` = `gemini` or `deterministic` |
+| POST | `/api/explain` | `{scenario_id, delay_hours, policy}`. Recomputes server-side and returns `source` = `gemini` or `fallback` (`demo` is reserved) |
 | GET | `/api/delay-curve?scenario_id=&policy=` | Unmet person-days and marginal cost for every delay 0–72 (for a chart) |
 | POST | `/api/montecarlo` | `{scenario_id, delay_hours, policies?, n_samples<=2000, seed}` |
 | GET | `/api/scenarios/{id}/provenance` | Observations, sources and simulated assumptions, kept separate |
 | GET | `/api/scenarios/{id}/forecasts` | Forecast vintages against the realised population |
+
+Top-level: `remaining_stock_units` is undispatched depot stock at the end of the horizon. `horizon_hours` is 168.
 
 Field semantics in `/api/simulate` `communities[]`:
 
@@ -50,6 +52,7 @@ Field semantics in `/api/simulate` `communities[]`:
 - `inventory_units`: stock at the end of the horizon.
 - `time_to_shortage_hours`: the first hour with unmet demand, or `null`.
 - `allocated_units`: units delivered over the horizon.
+- `projected_demand_units`: modelled demand over the horizon.
 - `arrival_hour`: the first delivery arrival.
 - `status`: from coverage. `adequate` is at least 95%, `warning` is at least 80%, `critical` is below that.
 
@@ -65,9 +68,9 @@ app/
   baselines.py     proportional and greedy urgency
   allocation.py    rolling-horizon LP (scipy linprog / HiGHS)
   evaluation.py    metrics, cost of delay, compare, Monte Carlo
-  gemini.py        grounded explanations with a deterministic fallback
+  gemini.py        grounded explanations with a template fallback
   schemas.py       Pydantic API contract
   main.py          FastAPI app
 ```
 
-See `docs/methodology.md`, `docs/assumptions.md` and `docs/sources.md`.
+The full contract is in `docs/api-contract.md`. See also `docs/methodology.md`, `docs/assumptions.md` and `docs/sources.md`.

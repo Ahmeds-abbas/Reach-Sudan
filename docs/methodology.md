@@ -7,7 +7,7 @@ All results are outcomes of a simulation driven by historical data. They are **n
 ## Units and time
 
 - **One food unit = one person's daily food requirement.** Demand, inventory and shipments are all in food units. A shortfall of one unit is one unmet person-day.
-- **The time step is 1 hour.** Hour `t` covers `[start + t, start + t + 1)`. All hours are relative to the scenario start (`tawila_2025`: 2025-04-16 00:00, UTC+2). The horizon `H` is 336 h (14 days).
+- **The time step is 1 hour.** Hour `t` covers `[start + t, start + t + 1)`. All hours are relative to the scenario start (`tawila_2025`: 2025-04-16 00:00, UTC+2). The evaluation horizon `H` is 168 h (7 days), fixed for every comparison (API contract v1).
 - Hourly demand is `d[i,t] = P[i,t] * r / 24`, where `r` = 1 unit per person per day (configurable).
 - The delay slider takes whole hours from 0 to 72. Because the model steps hourly, each hour of the slider is a real change to the model inputs. That does **not** mean the outcome is known to 1-hour accuracy: the inputs (population timing, logistics) are far less precise than that.
 

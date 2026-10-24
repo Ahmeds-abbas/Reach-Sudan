@@ -74,6 +74,7 @@ class CommunityResult(BaseModel):
     allocated_units: float = Field(description="Food units delivered (arrived) over the horizon.")
     arrival_hour: int | None = Field(description="Hour of the first delivery arrival; null if none.")
     unmet_person_days: float
+    projected_demand_units: float = Field(description="Modelled food demand of the community over the evaluation horizon (units = person-days).")
     priority_weight: float | None = None
     transit_hours: int | None = None
     initial_population: int | None = None
@@ -93,13 +94,14 @@ class SimulateResponse(BaseModel):
     total_unmet_person_days: float
     marginal_delay_cost_per_hour: float
     demand_coverage_pct: float
+    remaining_stock_units: float = Field(description="Undispatched depot stock at the end of the evaluation horizon.")
+    horizon_hours: int
     communities: list[CommunityResult]
     information_mode: InformationMode | None = None
     weighted_unmet_person_days: float | None = None
     total_demand_person_days: float | None = None
     marginal_delay_convention: Literal["forward", "backward"] | None = None
     time_step_hours: int | None = None
-    horizon_hours: int | None = None
     scenario_start: str | None = None
     diagnostics: dict | None = None
     status_thresholds: dict | None = None
@@ -131,9 +133,13 @@ class CompareResponse(BaseModel):
 
 class ExplainResponse(BaseModel):
     explanation: str
-    source: Literal["gemini", "deterministic"]
+    source: Literal["gemini", "fallback", "demo"]
     model: str | None = None
     grounding: dict | None = None
+
+
+class HealthResponse(BaseModel):
+    status: Literal["ok"]
 
 
 class ScenarioSummary(BaseModel):
