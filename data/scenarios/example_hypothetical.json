@@ -1,0 +1,40 @@
+{
+  "id": "example_hypothetical",
+  "name": "Hypothetical Three-Community Example",
+  "description": "Fully hypothetical scenario for testing and explanation. None of its numbers are observations.",
+  "data_type": "hypothetical",
+  "timezone_offset_hours": 0,
+  "start_time": "2025-01-01T00:00:00+00:00",
+  "horizon_hours": 168,
+  "ration_units_per_person_per_day": 1.0,
+  "observations_file": null,
+  "groups": {
+    "camp_north": {"label": "Hypothetical camp with steady arrivals", "monte_carlo_sigma": 0.15, "monte_carlo_sigma_source": "Assumption",
+      "trajectory": [[0, 8000], [72, 14000], [168, 16000]]},
+    "camp_south": {"label": "Hypothetical stable camp", "monte_carlo_sigma": 0.05, "monte_carlo_sigma_source": "Assumption",
+      "trajectory": [[0, 12000], [168, 12000]]},
+    "camp_east": {"label": "Hypothetical camp with a sudden influx", "monte_carlo_sigma": 0.25, "monte_carlo_sigma_source": "Assumption",
+      "trajectory": [[0, 3000], [24, 3000], [48, 9000], [168, 10000]]}
+  },
+  "forecast": {"method": "perfect", "damping_hours": 48.0,
+    "note": "Hypothetical trajectories are known to the planner (no information lag)."},
+  "communities": [
+    {"id": "camp_north", "name": "Community A", "group": "camp_north", "share": 1.0, "latitude": null, "longitude": null,
+     "priority_weight": 1.0, "transit_hours": 6, "initial_inventory_days": 1.0, "delivery_window_local_hours": null, "data_label": "hypothetical"},
+    {"id": "camp_south", "name": "Community B", "group": "camp_south", "share": 1.0, "latitude": null, "longitude": null,
+     "priority_weight": 1.0, "transit_hours": 4, "initial_inventory_days": 3.0, "delivery_window_local_hours": null, "data_label": "hypothetical"},
+    {"id": "camp_east", "name": "Community C", "group": "camp_east", "share": 1.0, "latitude": null, "longitude": null,
+     "priority_weight": 1.5, "transit_hours": 12, "initial_inventory_days": 0.5, "delivery_window_local_hours": [6, 18], "data_label": "hypothetical"}
+  ],
+  "operations": {
+    "_label": "HYPOTHETICAL",
+    "depot_initial_stock_units": 60000,
+    "depot_inflow_units_per_day": 20000,
+    "dispatch_capacity_units_per_day": 32000,
+    "replan_interval_hours": 24,
+    "heuristic_cover_hours": 48,
+    "monte_carlo_transit_delay_mean_hours": 4.0,
+    "monte_carlo_transit_delay_shape": 2.0
+  },
+  "status_thresholds": {"adequate_min_coverage_pct": 95.0, "warning_min_coverage_pct": 80.0}
+}
