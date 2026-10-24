@@ -146,7 +146,7 @@ export interface EffectiveParameters {
 export interface ParseScenarioResponse {
   answerable_questions?: string[]
   scenario_id: string
-  extracted_parameters: Partial<Record<'delay_hours' | 'food_supply_units' | 'food_supply_multiplier' | 'demand_multiplier' | 'transport_capacity_multiplier', number | null>> & { policy?: Policy | null }
+  extracted_parameters: Partial<Record<'delay_hours' | 'food_supply_units' | 'food_supply_multiplier' | 'demand_multiplier' | 'transport_capacity_multiplier' | 'information_lead_hours', number | null>> & { policy?: Policy | null }
   evidence: Record<string, string>
   missing_fields: string[]
   assumptions: string[]

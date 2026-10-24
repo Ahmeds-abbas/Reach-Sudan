@@ -248,3 +248,64 @@ test('reported strategy question retains exact provenance, defaults and supporte
   expect(new URL(page.url()).hash).toBe('#scenario-results')
   await page.locator('.scenario-builder').screenshot({ path: testInfo.outputPath('interpretation-review.png'), scale: 'css' })
 })
+
+test('reporting lead time reaches the confirmed override and explanations preserve snapshot/horizon scope', async ({ page }) => {
+  test.setTimeout(180000)
+  const prompts = [
+    'Displacement reports could reach planners 12 hours earlier.',
+    'We have 150,000 daily food rations, deliveries are delayed by 72 hours, demand has increased by 100%, and transport capacity has fallen by 75%. Displacement reports could reach planners 12 hours earlier. Which allocation strategy should we use?',
+  ]
+  let simulationCount = 0
+  page.on('request', (r) => { if (r.url().endsWith('/api/simulate')) simulationCount += 1 })
+  await page.goto('/')
+  await expect(page.getByRole('status').first()).toContainText('Showing proportional')
+  for (const [index, prompt] of prompts.entries()) {
+    const count = simulationCount
+    await page.locator('#scenario-description').fill(prompt)
+    const parsedResponse = page.waitForResponse((r) => r.url().endsWith('/api/parse-scenario') && r.ok())
+    await page.getByRole('button', { name: 'Interpret Scenario', exact: true }).click()
+    const parsed = await (await parsedResponse).json() as ParseScenarioResponse
+    console.info(`Live reporting parser source=${parsed.source} status=${parsed.gemini_status}`)
+    expect(parsed.extracted_parameters.information_lead_hours).toBe(12)
+    expect(parsed.proposed_request.overrides?.information_lead_hours).toBe(12)
+    expect(prompt).toContain(parsed.evidence['information lead time'])
+    expect(parsed.unsupported).toEqual([])
+    await expect(page.locator('#lab-information')).toHaveValue('12')
+    await expect(page.locator('label[for="lab-information"]')).toContainText('From the last interpreted description')
+    await expect(page.locator('#lab-delay')).toHaveValue(index === 0 ? '0' : '72')
+    expect(simulationCount).toBe(count)
+    const simulationResponse = page.waitForResponse((r) => r.url().endsWith('/api/simulate') && r.request().postDataJSON()?.overrides?.information_lead_hours === 12 && r.ok())
+    await page.getByRole('button', { name: 'Confirm Scenario', exact: true }).click()
+    const result = await (await simulationResponse).json() as SimulationResponse
+    expect(result.effective_parameters?.information_lead_hours).toBe(12)
+    await expect(page.getByRole('status').first()).toContainText('Showing optimized allocation')
+    await expect(page.locator('.draft-stale')).toHaveCount(0)
+    if (index === 1) {
+      expect(result.effective_parameters?.food_supply_units).toBe(150000)
+      expect(result.effective_parameters?.demand_multiplier).toBe(2)
+      expect(result.effective_parameters?.transport_capacity_multiplier).toBe(.25)
+    }
+  }
+  // A known baseline request with recovered sites; no invented coverage values.
+  await page.getByRole('button', { name: 'Reset to Tawila Baseline' }).click()
+  await expect(page.getByRole('status').first()).toContainText('Showing proportional · 0h')
+  await page.locator('#lab-delay').fill('36')
+  await page.locator('#lab-policy').selectOption('optimized')
+  await page.getByRole('button', { name: 'Confirm Scenario', exact: true }).click()
+  await expect(page.getByRole('status').first()).toContainText('Showing optimized allocation · 36h')
+  await page.locator('#explanation-question').fill('Explain adequate community statuses and cumulative coverage with their separate time scopes.')
+  const response = page.waitForResponse((r) => r.url().endsWith('/api/explain') && r.ok())
+  await page.getByRole('button', { name: 'Why this decision?' }).click()
+  const explanation = await (await response).json()
+  console.info(`Live scoped explanation source=${explanation.source} check=${explanation.grounding_check}`)
+  expect(explanation.grounding.time_scopes.status_snapshot_hour).toBe(72)
+  expect(explanation.grounding.time_scopes.cumulative_end_hour).toBe(168)
+  expect(explanation.explanation).toMatch(/hour 72|72[- ]hour|72h/i)
+  expect(explanation.explanation).toMatch(/168|seven[- ]day|7[- ]day|7 days/i)
+  if (explanation.source === 'fallback') {
+    expect(explanation.explanation).toContain('cumulative seven-day demand coverage')
+    expect(explanation.explanation).toContain('shortages at other times')
+  }
+  await page.getByText('Full explanation and technical detail', { exact: true }).click()
+  await expect(page.locator('.explanation-full')).toContainText(explanation.explanation.split(/\n\s*\n/)[0])
+})

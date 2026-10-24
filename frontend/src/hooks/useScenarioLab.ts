@@ -116,6 +116,7 @@ export function useScenarioLab(dashboard: ReturnType<typeof useDashboard>) {
         supplyUnits: extracted.food_supply_units == null && extracted.food_supply_multiplier == null ? 'baseline' : 'description',
         demandMultiplier: extracted.demand_multiplier == null ? 'baseline' : 'description',
         transportMultiplier: extracted.transport_capacity_multiplier == null ? 'baseline' : 'description',
+        informationLeadHours: extracted.information_lead_hours == null ? 'baseline' : 'description',
         policy: extracted.policy == null ? 'baseline' : 'description' }
       if (!controller.signal.aborted && version === generation.current) {
         setInterpretation(parsed)

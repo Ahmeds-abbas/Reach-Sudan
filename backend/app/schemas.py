@@ -181,6 +181,7 @@ class ParseScenarioRequest(BaseModel):
 
 
 class ExtractedParameters(BaseModel):
+    information_lead_hours: int | None = Field(None, ge=0, le=72)
     delay_hours: int | None = None
     food_supply_units: float | None = None
     food_supply_multiplier: float | None = None

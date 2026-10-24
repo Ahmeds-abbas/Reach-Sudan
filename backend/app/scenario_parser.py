@@ -51,6 +51,8 @@ class Extraction(BaseModel):
     demand_quote: str | None = None
     transport_capacity_change_pct: float | None = None
     transport_quote: str | None = None
+    information_lead_hours: float | None = None
+    information_lead_quote: str | None = None
     policy: str | None = None
     policy_quote: str | None = None
     mentioned_locations: list[str] = Field(default_factory=list)
@@ -73,6 +75,7 @@ Fields:
 - food_supply_change_pct: relative change in food supply ("20% less food" -> -20; "double the food" -> 100).
 - demand_change_pct: relative change in the number of people / food needs ("10% more people arriving" -> 10).
 - transport_capacity_change_pct: relative change in transport/truck/delivery capacity ("30% less transport capacity" -> -30).
+- information_lead_hours / information_lead_quote: explicitly stated reporting improvement, in whole hours 0-72. "Displacement reports could reach planners 12 hours earlier" -> 12; "Reports arrive 12 hours earlier" -> 12; "Displacement data reaches planners 6 hours sooner" -> 6; "We receive displacement reports 24 hours earlier" -> 24. Copy the FULL reporting phrase as verbatim evidence. This is SUPPORTED, not an unsupported request. It changes when planners receive reports, never physical aid delivery or delay_hours. Earlier aid, quicker trucks, vague "better data", later reports, or no reporting improvement -> null. Never invent a value.
 - policy: one of proportional, greedy, optimized, ONLY when the user explicitly CHOOSES that approach (e.g. "Use greedy"). Asking which approach is best, whether to use greedy, or to compare policies is NOT a policy choice: leave policy null.
 - mentioned_locations: every place name the user mentions.
 - ambiguities: vague statements you could not turn into a number (e.g. "a few trucks", "some delay"). Explain briefly.
@@ -156,9 +159,32 @@ def _pct(text: str, topic: str) -> tuple[float | None, str | None]:
     return None, None
 
 
+_REPORT_TOPIC = r"(?:displacement\s+)?(?:reports?|data)"
+_REPORT_MODAL = r"(?:(?:could|can|will|may|would)\s+)?"
+_REPORT_AMOUNT = r"(?P<hours>-?\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\s+(?:earlier|sooner)\b"
+_REPORT_LEAD = re.compile(
+    rf"\b(?:{_REPORT_TOPIC}\s+{_REPORT_MODAL}(?:reach(?:es)?\s+(?:the\s+)?planners|arrive[sd]?|be\s+(?:received|available)(?:\s+to\s+planners)?)"
+    rf"|(?:we|planners)\s+{_REPORT_MODAL}(?:receive|get)\s+{_REPORT_TOPIC})\s+{_REPORT_AMOUNT}", re.I
+)
+
+
+def reporting_improvements(text: str) -> list[tuple[float, str]]:
+    """Narrow, explicit reporting phrases only; never reinterpret aid arrivals."""
+    matches = []
+    for match in _REPORT_LEAD.finditer(text):
+        prefix = re.split(r"[.!?;,\n]|\bbut\b", text[:match.start()], flags=re.I)[-1]
+        if re.search(r"\b(?:not|never|don't|cannot)\b", prefix, re.I):
+            continue
+        matches.append((float(match.group("hours")), match.group(0)))
+    return matches
+
+
 def rules_extract(text: str) -> Extraction:
     """Conservative regex extraction for common phrasings. Used when Gemini is unavailable."""
     ex = Extraction()
+    reporting = reporting_improvements(text)
+    if reporting:
+        ex.information_lead_hours, ex.information_lead_quote = reporting[0]
     m = re.search(
         rf"{_NUM}\s*-?\s*(hours?|hrs?|h|days?)\s+(?:\w+\s+){{0,3}}(?:late|delay(?:ed)?|later)"
         rf"|(?:delay(?:ed)?|late|wait(?:ing)?)\s+(?:\w+\s+){{0,3}}?(?:by\s+|of\s+)?{_NUM}\s*-?\s*(hours?|hrs?|h|days?)\b",
@@ -274,6 +300,7 @@ def postprocess(scenario_id: str, text: str, ex: Extraction) -> dict:
     params: dict = {
         "delay_hours": None, "food_supply_units": None, "food_supply_multiplier": None,
         "demand_multiplier": None, "transport_capacity_multiplier": None, "policy": None,
+        "information_lead_hours": None,
     }
     evidence = {}
 
@@ -288,6 +315,12 @@ def postprocess(scenario_id: str, text: str, ex: Extraction) -> dict:
 
     # Delay
     delay = ex.delay_hours if ex.delay_hours is not None else (ex.delay_days * 24 if ex.delay_days is not None else None)
+    outside_reporting = text
+    for _, phrase in reporting_improvements(text):
+        outside_reporting = outside_reporting.replace(phrase, " ")
+    if delay is not None and ex.delay_quote and reporting_improvements(text) and not _supported_by(ex.delay_quote, outside_reporting):
+        out["ambiguities"].append("Reporting improvement evidence was not used as a physical aid delay; delivery delay retains its default unless separately stated.")
+        delay = None
     if check("delay", ex.delay_quote, delay is not None):
         if ex.delay_hours is None:
             out["assumptions"].append(f"Delay of {ex.delay_days:g} day(s) converted to {delay:g} hours.")
@@ -334,6 +367,33 @@ def postprocess(scenario_id: str, text: str, ex: Extraction) -> dict:
         params["demand_multiplier"] = _multiplier(ex.demand_change_pct, "Demand (hypothetical)", out)
     if check("transport capacity", ex.transport_quote, ex.transport_capacity_change_pct is not None):
         params["transport_capacity_multiplier"] = _multiplier(ex.transport_capacity_change_pct, "Transport capacity", out)
+
+    # Validate both meaning and evidence: a bare aid-arrival number is not a
+    # reporting improvement. Deterministic recovery is explicit in assumptions.
+    reporting = reporting_improvements(text)
+    lead, quote = ex.information_lead_hours, ex.information_lead_quote
+    if lead is None and reporting:
+        lead, quote = reporting[0]
+        out["assumptions"].append("Information lead time was extracted by the deterministic reporting-phrase check; it changes report availability, not aid delivery.")
+    if len({value for value, _ in reporting}) > 1:
+        lead = None
+        out["ambiguities"].append("Several different reporting improvements were stated; choose an information lead time explicitly before confirmation.")
+    if lead is not None:
+        matched = next((phrase for value, phrase in reporting if value == lead and _supported_by(quote, text)
+                        and (_supported_by(quote, phrase) or _supported_by(phrase, quote))), None)
+        if not matched:
+            out["ambiguities"].append("A reporting improvement lacked explicit reporting evidence and was ignored; earlier physical aid is not information lead time.")
+        elif not 0 <= lead <= MAX_DELAY_HOURS:
+            out["unsupported"].append(f"Information lead of {lead:g} hours is outside the supported 0-72 h range and was not applied.")
+        elif not float(lead).is_integer():
+            out["ambiguities"].append("Information lead time must be a whole number of hours; the fractional value was not applied.")
+        else:
+            params["information_lead_hours"] = int(lead)
+            # Expand a short quote to its exact, meaning-bearing input phrase.
+            evidence["information lead time"] = matched
+            out["assumptions"].append(f"Reports reach planners up to {int(lead)} hours sooner, never before observation. Physical delivery delay is unchanged.")
+            out["unsupported"] = [item for item in out["unsupported"]
+                if not any(_norm(item).strip('"\'?. ') == _norm(phrase).strip('"\'?. ') for _, phrase in reporting)]
     if ex.policy is not None and _policy_question(ex.policy_quote, text):
         out["assumptions"].append("A strategy question is not a policy choice. Compare the strategies after confirmation; the proposal uses the default policy unless you choose one.")
     elif check("policy", ex.policy_quote, ex.policy is not None):
@@ -356,6 +416,7 @@ def postprocess(scenario_id: str, text: str, ex: Extraction) -> dict:
         "food_supply": params["food_supply_units"] if params["food_supply_units"] is not None else params["food_supply_multiplier"],
         "demand_multiplier": params["demand_multiplier"],
         "transport_capacity_multiplier": params["transport_capacity_multiplier"],
+        "information_lead_hours": params["information_lead_hours"],
         "policy": params["policy"],
     }.items() if v is None]
     defaults = {"delay_hours": 0, "policy": "optimized"}
@@ -366,7 +427,7 @@ def postprocess(scenario_id: str, text: str, ex: Extraction) -> dict:
 
     overrides = {
         k: params[k]
-        for k in ("food_supply_units", "food_supply_multiplier", "demand_multiplier", "transport_capacity_multiplier")
+        for k in ("food_supply_units", "food_supply_multiplier", "demand_multiplier", "transport_capacity_multiplier", "information_lead_hours")
         if params[k] is not None
     }
     return {

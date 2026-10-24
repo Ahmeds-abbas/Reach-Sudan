@@ -212,3 +212,21 @@ test('v2 uncertainty validates histogram sums, ordered edges and p10/p90', async
     expect((await callApi(page, 'monteCarlo', [query])).error?.kind).toBe('invalid_response')
   }
 })
+
+test('reporting extraction is optional for legacy responses but must match valid proposed reporting overrides', async ({ page }) => {
+  const base = { scenario_id: 'tawila_2025', source: 'rules', gemini_status: 'not_configured', extracted_parameters: {}, evidence: {},
+    proposed_request: { ...body, overrides: {} }, missing_fields: [], assumptions: [], ambiguities: [], unsupported: [], requires_confirmation: true }
+  await page.route('**/api/parse-scenario', (route) => route.fulfill({ json: base }))
+  expect((await callApi(page, 'parseScenario', ['Reports arrive 12 hours earlier.'])).ok).toBe(true)
+  const valid = { ...base, extracted_parameters: { information_lead_hours: 12 }, proposed_request: { ...body, overrides: { information_lead_hours: 12 } } }
+  await page.route('**/api/parse-scenario', (route) => route.fulfill({ json: valid }))
+  expect((await callApi(page, 'parseScenario', ['Reports arrive 12 hours earlier.'])).ok).toBe(true)
+  for (const invalid of [
+    { ...valid, extracted_parameters: { information_lead_hours: 73 } },
+    { ...valid, extracted_parameters: { information_lead_hours: 1.5 } },
+    { ...valid, proposed_request: { ...body, overrides: { information_lead_hours: 0 } } },
+  ]) {
+    await page.route('**/api/parse-scenario', (route) => route.fulfill({ json: invalid }))
+    expect((await callApi(page, 'parseScenario', ['Reports arrive 12 hours earlier.'])).error?.kind).toBe('invalid_response')
+  }
+})

@@ -189,7 +189,9 @@ export const api = {
     object(v) && v.scenario_id === 'tawila_2025' && object(v.extracted_parameters) && object(v.evidence) && Object.values(v.evidence).every((x) => typeof x === 'string')
     && (v.answerable_questions === undefined || strings(v.answerable_questions))
     && strings(v.assumptions) && strings(v.ambiguities) && strings(v.unsupported) && strings(v.missing_fields)
+    && (v.extracted_parameters.information_lead_hours == null || (nonnegative(v.extracted_parameters.information_lead_hours) && Number.isInteger(v.extracted_parameters.information_lead_hours) && v.extracted_parameters.information_lead_hours <= 72))
     && v.requires_confirmation === true && object(v.proposed_request) && policy(v.proposed_request.policy) && nonnegative(v.proposed_request.delay_hours)
+    && (v.extracted_parameters.information_lead_hours == null || (object(v.proposed_request.overrides) && v.proposed_request.overrides.information_lead_hours === v.extracted_parameters.information_lead_hours))
     && (v.source === 'gemini' || v.source === 'rules'), signal, { scenario_id: 'tawila_2025', text }),
   interventions: (body: SimulationRequest, signal?: AbortSignal) => liveRequest<InterventionsResponse>('/interventions', (v): v is InterventionsResponse =>
     object(v) && typeof v.headline === 'string' && typeof v.note === 'string' && object(v.baseline) && nonnegative(v.baseline.total_unmet_person_days) && effective(v.baseline.effective_parameters) && applied(v.baseline.effective_parameters, body.overrides)

@@ -313,3 +313,36 @@ test('rapid confirmed overrides cancel stale simulation/explanation and next-ste
   for (const link of await nav.getByRole('link').all()) await link.click()
   expect(requests.length).toBe(count)
 })
+
+test('reporting interpretation populates 12h with provenance, separate from delivery delay, and waits for confirmation', async ({ page }) => {
+  const requests: SimulationRequest[] = []
+  const text = 'Displacement reports could reach planners 12 hours earlier.'
+  await page.route('**/api/simulate', (route) => {
+    const body = route.request().postDataJSON() as SimulationRequest
+    requests.push(body)
+    return route.fulfill({ json: { ...simulateMock(body), effective_parameters: effectiveFixture(body) } })
+  })
+  await page.route('**/api/compare', (route) => route.fulfill({ json: { ...compareMock(route.request().postDataJSON()), effective_parameters: effectiveFixture(route.request().postDataJSON()) } }))
+  await page.route('**/api/delay-curve', (route) => route.fulfill({ json: { ...delayCurveMock(route.request().postDataJSON()), effective_parameters: effectiveFixture(route.request().postDataJSON()) } }))
+  await page.route('**/api/parse-scenario', (route) => route.fulfill({ json: { scenario_id: 'tawila_2025', source: 'gemini', gemini_status: 'ok',
+    extracted_parameters: { information_lead_hours: 12, delay_hours: null, policy: null }, evidence: { 'information lead time': text.slice(0, -1) },
+    proposed_request: { scenario_id: 'tawila_2025', delay_hours: 0, policy: 'optimized', overrides: { information_lead_hours: 12 } },
+    assumptions: ['Explicit browser fixture: reporting changes information, not aid delivery.'], missing_fields: ['food_supply', 'demand_multiplier', 'policy', 'delay_hours'],
+    requires_confirmation: true, ambiguities: [], unsupported: [] } }))
+  await page.goto('/')
+  await expect(page.getByRole('status').first()).toContainText('Showing proportional')
+  const before = requests.length
+  await page.locator('#scenario-description').fill(text)
+  await page.getByRole('button', { name: 'Interpret Scenario', exact: true }).click()
+  await expect(page.locator('#lab-information')).toHaveValue('12')
+  await expect(page.locator('label[for="lab-information"]')).toContainText('From the last interpreted description')
+  await expect(page.locator('#lab-delay')).toHaveValue('0')
+  await expect(page.locator('.parser-review')).toContainText(text.slice(0, -1))
+  await expect(page.locator('.parser-review')).not.toContainText('Unsupported inputs')
+  expect(requests.length).toBe(before)
+  await page.getByRole('button', { name: 'Confirm Scenario', exact: true }).click()
+  await expect(page.getByRole('status').first()).toContainText('Showing optimized allocation · 0h')
+  expect(requests.at(-1)?.overrides?.information_lead_hours).toBe(12)
+  expect(requests.at(-1)?.delay_hours).toBe(0)
+  await expect(page.locator('.effective-parameters')).toContainText('reports up to 12h sooner')
+})

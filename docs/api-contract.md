@@ -380,6 +380,8 @@ Response:
 - **Missing fields** fall back to the baseline (delay 0, policy `optimized`), and each fallback is listed in `assumptions`.
 - **Units:** "N daily food rations" means N rations in total (one ration = one person-day). Only an explicit "per day" multiplies by 7.
 
+- **Reporting improvements:** optional `extracted_parameters.information_lead_hours` is a whole number 0–72 or null. Explicit phrases such as "Displacement reports could reach planners 12 hours earlier" populate `proposed_request.overrides.information_lead_hours` and retain verbatim reporting evidence in `evidence`. This is report availability, never physical aid arrival or `delay_hours`. Missing values retain the 0-hour baseline, and proposals still require user confirmation. Existing response fields are unchanged.
+
 ### `GET /api/gemini/status`
 
 Returns `{"sdk_installed": true, "api_key_configured": false, "model": "gemini-flash-latest", "fallbacks": "..."}`. It never returns the key.
@@ -460,6 +462,7 @@ The request adds optional `overrides` and `question` (at most 300 characters, e.
   - `gemini_not_configured`
   - `gemini_failed`
   - `gemini_empty`
+  - `failed: ambiguous time scope`: unscoped community-status wording was replaced with the deterministic explanation. Community status applies at +72h only; coverage percentages and unmet person-days are cumulative over the fixed 168-hour horizon. The grounding bundle explicitly supplies these scopes, and community status must never be described as a whole-week classification.
 
 ### Stage 4: comparison, uncertainty, briefing, demo
 
