@@ -199,3 +199,29 @@ def test_arrival_before_consumption(scenario_factory):
     assert res.arrivals[0, 5] > 0
     assert res.unmet[0, 5] == pytest.approx(0.0)
     assert res.unmet[0, :5].sum() == pytest.approx(50.0)
+
+
+def test_observation_sources_registered():
+    import json
+
+    from app.data_loader import DATA_DIR
+
+    registry = json.loads((DATA_DIR / "raw" / "sources.json").read_text())["sources"]
+    scn = get_scenario("tawila_2025")
+    assert scn.observations
+    for o in scn.observations:
+        assert o.source_id in registry, o.id
+        assert o.verification_status
+        assert o.checked_against
+
+
+def test_cumulative_reports_not_summed():
+    """Cumulative DTM/MSF reports are interpolated as stock levels, never added together as new arrivals."""
+    scn = get_scenario("tawila_2025")
+    for g, series in scn.group_population.items():
+        points = [o.value for o in scn.observations if o.group == g and o.value_type != "lower_bound"]
+        assert series.max() <= max(points) + 1e-6
+    # The existing caseload and the new arrivals are disjoint groups, and every community belongs to exactly one.
+    new = scn.group_population["tawila_new_arrivals"]
+    total = sum(scn.population[i] for i, c in enumerate(scn.communities) if c.group == "tawila_new_arrivals")
+    np.testing.assert_allclose(total, new)

@@ -30,8 +30,8 @@ Each input belongs to exactly one of these categories.
 
 ## Known limitations
 
-- The primary documents could not be downloaded from the build environment, so quoted figures come from search excerpts. They are marked `search_excerpt_needs_primary_check` and should be checked against the original PDFs.
-- MSF figures are counts of people seen by one team ("more than ..."). They are used as lower bounds for validation and as early planner information, not as the trajectory.
+- The primary documents could not be opened from the build environment. Figures were cross-checked against independent secondary excerpts (status `corroborated_secondary`; see `docs/sources.md`), but nobody has yet confirmed them in the original PDFs.
+- MSF figures are counts of people seen by one team ("more than ..."). They are used as lower bounds for validation and as early planner information, not as the trajectory. The publication date of the 10,000 figure is not confirmed.
 - The reception sites, their split and their logistics are hypothetical. Only the Tawila locality totals are observed.
 - Al Fasher (about 83,890 Zamzam IDPs as of 27 Apr) is not modelled. There is no observation of it inside the horizon that planners could have used.
 - Each hour of delay is a real change to the model inputs, but the inputs are coarse (daily or worse), so hourly differences should be read as model sensitivities, not precise predictions.

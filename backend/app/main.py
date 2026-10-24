@@ -149,6 +149,7 @@ def provenance(scenario_id: str) -> dict:
                 "publication_date": o.publication_date, "observation_hour": o.hour,
                 "available_to_planners_from_hour": o.available_hour, "source_id": o.source_id,
                 "quoted_text": o.quoted_text, "derivation": o.derivation, "verification_status": o.verification_status,
+                "checked_against": o.checked_against, "check_notes": o.check_notes,
             }
             for o in scn.observations
         ],
