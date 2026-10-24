@@ -1,4 +1,4 @@
-import type { CompareResponse, ExplainResponse, Policy, Scenario, SimulationRequest, SimulationResponse } from '../types/api'
+import type { CompareResponse, DelayCurveRequest, DelayCurveResponse, ExplainResponse, Policy, Scenario, SimulationRequest, SimulationResponse } from '../types/api'
 
 /** Development assumptions only. See frontend/README.md for the model and units. */
 export const mockScenario: Scenario = {
@@ -20,13 +20,6 @@ const fixtures = [
   { id: 'community_c', name: 'Community C', population: 7800, inventory: 19500, travel: 18 },
   { id: 'community_d', name: 'Community D', population: 5600, inventory: 21000, travel: 24 },
 ]
-
-// Schematic positions around an approximate Tawila map centre, NOT verified locations.
-// Kept separate from API coordinates, which are deliberately null in these fixtures.
-export const illustrativePositions: Record<string, [number, number]> = {
-  community_a: [13.62, 24.84], community_b: [13.54, 25.02],
-  community_c: [13.42, 24.91], community_d: [13.47, 24.72],
-}
 
 // Fixed strategy recipes for demo comparisons; "optimized" is NOT a solver.
 const allocationShares: Record<Policy, number[]> = {
@@ -98,6 +91,20 @@ export function compareMock(request: Omit<SimulationRequest, 'policy'>): Compare
     const result = evaluate({ ...request, policy })
     return { policy, total_unmet_person_days: result.total_unmet_person_days, demand_coverage_pct: result.demand_coverage_pct }
   }) }
+}
+
+/** All points use the same documented demo simulator, never slider-derived counters. */
+export function delayCurveMock(request: DelayCurveRequest): DelayCurveResponse {
+  return {
+    ...request,
+    information_mode: 'decision_time',
+    points: Array.from({ length: 73 }, (_, delay_hours) => {
+      const result = simulateMock({ ...request, delay_hours })
+      return { delay_hours, total_unmet_person_days: result.total_unmet_person_days,
+        demand_coverage_pct: result.demand_coverage_pct,
+        marginal_delay_cost_per_hour: result.marginal_delay_cost_per_hour }
+    }),
+  }
 }
 
 export function explainMock(request: SimulationRequest): ExplainResponse {

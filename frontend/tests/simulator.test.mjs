@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { compareMock, DEMO_EVALUATION_HOUR, explainMock, simulateMock } from '../src/data/mockScenario.ts'
+import { compareMock, delayCurveMock, DEMO_EVALUATION_HOUR, explainMock, simulateMock } from '../src/data/mockScenario.ts'
 
 const request = (delay_hours, policy = 'proportional') => ({ scenario_id: 'tawila_2025', delay_hours, policy })
 
@@ -37,6 +37,19 @@ test('marginal costs come from adjacent runs, including the upper boundary', () 
     const start = delay === 72 ? 71 : delay
     const expected = simulateMock(request(start + 1)).total_unmet_person_days - simulateMock(request(start)).total_unmet_person_days
     assert.equal(current.marginal_delay_cost_per_hour, expected)
+  }
+})
+
+test('all delay-curve points match the simulator and use the inspected response schema', () => {
+  for (const policy of ['proportional', 'greedy', 'optimized']) {
+    const curve = delayCurveMock({ scenario_id: 'tawila_2025', policy })
+    assert.equal(curve.information_mode, 'decision_time')
+    assert.equal(curve.points.length, 73)
+    curve.points.forEach((point, hour) => {
+      const simulation = simulateMock(request(hour, policy))
+      assert.deepEqual(point, { delay_hours: hour, total_unmet_person_days: simulation.total_unmet_person_days,
+        demand_coverage_pct: simulation.demand_coverage_pct, marginal_delay_cost_per_hour: simulation.marginal_delay_cost_per_hour })
+    })
   }
 })
 

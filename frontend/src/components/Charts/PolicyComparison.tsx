@@ -4,7 +4,7 @@ import type { CompareResponse, Policy } from '../../types/api'
 import { number, policies } from '../Dashboard/format'
 import { isDemoMode } from '../../services/api'
 
-const colors: Record<Policy, string> = { proportional: '#7d99b1', greedy: '#cbb68e', optimized: '#73bfa8' }
+const colors: Record<Policy, string> = { proportional: '#303b34', greedy: '#a46b16', optimized: '#007A3D' }
 
 export function PolicyComparison({ comparison, delay }: { comparison: CompareResponse | null; delay: number }) {
   const data = comparison?.strategies.map((s) => ({ ...s, name: policies[s.policy] })) ?? []
@@ -14,11 +14,11 @@ export function PolicyComparison({ comparison, delay }: { comparison: CompareRes
     <div className="comparison-chart" aria-label="Bar chart comparing unmet person-days by allocation policy">
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
         <BarChart data={data} layout="vertical" margin={{ top: 8, right: 20, left: 0, bottom: 0 }} accessibilityLayer>
-          <CartesianGrid stroke="#29353f" horizontal={false} strokeDasharray="3 4" />
-          <XAxis type="number" tick={{ fill: '#8e9da9', fontSize: 11 }} tickFormatter={(value: number) => `${Math.round(value / 1000)}k`} axisLine={false} tickLine={false} />
-          <YAxis type="category" dataKey="name" width={112} tick={{ fill: '#c8d0d7', fontSize: 11 }} axisLine={false} tickLine={false} />
-          <Tooltip cursor={{ fill: '#ffffff05' }} contentStyle={{ background: '#18232d', border: '1px solid #3a4956', borderRadius: 8, color: '#eef0ee' }} formatter={(value) => [`${number(Number(value))} person-days`, 'Unmet assistance']} />
-          <Bar dataKey="total_unmet_person_days" barSize={22} radius={[0, 4, 4, 0]} isAnimationActive={false}>{data.map((s) => <Cell key={s.policy} fill={colors[s.policy]} />)}</Bar>
+          <CartesianGrid stroke="#dce1d8" horizontal={false} strokeDasharray="2 4" />
+          <XAxis type="number" tick={{ fill: '#555f54', fontSize: 11 }} tickFormatter={(value: number) => `${Math.round(value / 1000)}k`} axisLine={false} tickLine={false} />
+          <YAxis type="category" dataKey="name" width={112} tick={{ fill: '#323c33', fontSize: 11 }} axisLine={false} tickLine={false} />
+          <Tooltip cursor={{ fill: '#007A3D06' }} contentStyle={{ background: '#ffffff', border: '1px solid #c4ccbf', borderRadius: 3, color: '#111111' }} formatter={(value) => [`${number(Number(value))} person-days`, 'Unmet assistance']} />
+          <Bar dataKey="total_unmet_person_days" barSize={20} radius={[0, 1, 1, 0]} isAnimationActive={false}>{data.map((s) => <Cell key={s.policy} fill={colors[s.policy]} />)}</Bar>
         </BarChart>
       </ResponsiveContainer>
     </div>

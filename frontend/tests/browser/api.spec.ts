@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { compareMock, mockScenario, simulateMock } from '../../src/data/mockScenario'
+import { compareMock, delayCurveMock, mockScenario, simulateMock } from '../../src/data/mockScenario'
 
 const body = { scenario_id: 'tawila_2025', delay_hours: 0, policy: 'optimized' as const }
 
@@ -92,6 +92,31 @@ test('connection failures remain distinct from HTTP errors', async ({ page }) =>
   expect(result.error).toMatchObject({ name: 'ApiError', kind: 'connection' })
   expect(result.error?.message).toContain('Unable to connect')
   expect(result.data).toBeUndefined()
+})
+
+test('delay-curve uses GET query parameters and rejects incomplete or mismatched curves', async ({ page }) => {
+  const query = { scenario_id: body.scenario_id, policy: body.policy }
+  const curve = delayCurveMock(query)
+  await page.route('**/api/delay-curve?**', async (route) => {
+    const url = new URL(route.request().url())
+    expect(route.request().method()).toBe('GET')
+    expect(url.searchParams.get('scenario_id')).toBe(body.scenario_id)
+    expect(url.searchParams.get('policy')).toBe(body.policy)
+    expect(route.request().postData()).toBeNull()
+    await route.fulfill({ json: { ...curve, extra_backend_field: true } })
+  })
+  expect((await callApi(page, 'getDelayCurve', [query])).data).toEqual({ ...curve, extra_backend_field: true })
+  for (const invalid of [
+    { ...curve, points: curve.points.slice(0, 72) },
+    { ...curve, points: [...curve.points].reverse() },
+    { ...curve, policy: 'greedy' },
+    { ...curve, scenario_id: 'unknown' },
+    { ...curve, information_mode: 'unknown' },
+    { ...curve, points: curve.points.map((point) => ({ ...point, total_unmet_person_days: -1 })) },
+  ]) {
+    await page.route('**/api/delay-curve?**', (route) => route.fulfill({ json: invalid }))
+    expect((await callApi(page, 'getDelayCurve', [query])).error?.kind).toBe('invalid_response')
+  }
 })
 
 test('preserves cancellation before fetch, during fetch, and during body consumption', async ({ page }) => {

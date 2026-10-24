@@ -1,5 +1,5 @@
-import { compareMock, explainMock, mockScenario, simulateMock } from '../data/mockScenario'
-import type { Community, CompareRequest, CompareResponse, ExplainResponse, ScenariosResponse, SimulationRequest, SimulationResponse } from '../types/api'
+import { compareMock, delayCurveMock, explainMock, mockScenario, simulateMock } from '../data/mockScenario'
+import type { Community, CompareRequest, CompareResponse, DelayCurveRequest, DelayCurveResponse, ExplainResponse, ScenariosResponse, SimulationRequest, SimulationResponse } from '../types/api'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/$/, '')
 export const isDemoMode = import.meta.env.VITE_USE_MOCK_API !== 'false'
@@ -64,6 +64,15 @@ function scenarios(value: unknown): value is ScenariosResponse {
     object(item) && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.description === 'string')
 }
 
+function delayCurve(value: unknown): value is DelayCurveResponse {
+  return object(value) && typeof value.scenario_id === 'string' && policy(value.policy)
+    && (value.information_mode === 'decision_time' || value.information_mode === 'perfect_information')
+    && Array.isArray(value.points) && value.points.length === 73
+    && value.points.every((point, index) => object(point) && point.delay_hours === index
+      && nonnegative(point.total_unmet_person_days) && coverage(point.demand_coverage_pct)
+      && finite(point.marginal_delay_cost_per_hour))
+}
+
 function preserveCancellation(cause: unknown, signal?: AbortSignal) {
   signal?.throwIfAborted()
   if (cause instanceof Error && cause.name === 'AbortError') throw cause
@@ -126,4 +135,9 @@ export const api = {
     ? demo(() => compareMock(body), signal) : request('/compare', comparison, signal, body),
   explain: (body: SimulationRequest, signal?: AbortSignal): Promise<ExplainResponse> => isDemoMode
     ? demo(() => explainMock(body), signal) : request('/explain', explanation, signal, body),
+  getDelayCurve: (query: DelayCurveRequest, signal?: AbortSignal): Promise<DelayCurveResponse> => isDemoMode
+    ? demo(() => delayCurveMock(query), signal)
+    : request(`/delay-curve?${new URLSearchParams({ scenario_id: query.scenario_id, policy: query.policy })}`,
+      (value): value is DelayCurveResponse => delayCurve(value) && value.scenario_id === query.scenario_id && value.policy === query.policy,
+      signal),
 }

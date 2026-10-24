@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Activity, ArrowRight, Check, Clock3, ExternalLink, Info, LoaderCircle, MapPin, ShieldCheck, Truck, Users } from 'lucide-react'
+import { Activity, ArrowDown, ArrowRight, Check, Clock3, ExternalLink, Info, LoaderCircle, ShieldCheck, Truck, Users } from 'lucide-react'
 import { CommunityMap } from './components/Map/CommunityMap'
 import { DelayControl } from './components/Controls/DelayControl'
 import { PolicyComparison } from './components/Charts/PolicyComparison'
+import { DelayCurve } from './components/Charts/DelayCurve'
 import { AllocationPanel } from './components/Dashboard/AllocationPanel'
 import { ExplanationPanel } from './components/Gemini/ExplanationPanel'
 import { number, policies } from './components/Dashboard/format'
@@ -16,35 +17,42 @@ function App() {
   const { result, pending, error } = dashboard
   const communities = result?.communities ?? []
   const completedDelay = result?.delay_hours ?? dashboard.delay
+  const selectedId = communities.some((community) => community.id === selected) ? selected : communities[0]?.id ?? selected
 
   return <div className="app-shell">
-    <header className="app-header"><a href="#" className="brand"><span className="brand-icon"><Clock3 size={23} strokeWidth={1.6} /></span><span>The Cost of Waiting<small>Time-aware humanitarian allocation intelligence.</small></span></a>
-      <nav aria-label="Dashboard navigation"><a href="#map">Overview</a><a href="#comparison">Strategies</a><a href="#allocations">Allocations</a></nav>
-      <span className="mode-badge"><i />{isDemoMode ? 'DEMO WORKSPACE' : 'LIVE API MODE'}</span></header>
+    <header className="app-header"><a href="#story" className="brand"><span className="sudan-flag" aria-label="Sudanese flag" role="img" /><span>The Cost of Waiting<small>A question of time. A matter of people.</small></span></a>
+      <nav aria-label="Dashboard navigation"><a href="#story">Our story</a><a href="#explore">Explore the model</a><a href="#comparison">The approaches</a></nav>
+      <span className="mode-badge"><i />{isDemoMode ? 'DEMO MODEL' : 'LIVE MODEL'}</span></header>
     <main>
-      <div className="page-intro"><div><span className="eyebrow intro-eyebrow"><MapPin size={13} /> SUDAN <span>/</span> NORTH DARFUR</span><h1>When aid arrives matters.</h1><p>Explore the human cost of delayed food assistance.</p></div><div className="replay-badge"><ShieldCheck size={18} /><span>Historical replay<small>Simulated operational assumptions</small></span></div></div>
+      <section className="hero" id="story">
+        <div className="hero-main"><span className="eyebrow intro-eyebrow">SUDAN, THROUGH THE LENS OF TIME <span>OXHACK 2026</span></span><h1>The Cost<br />of <em>Waiting</em><span className="hero-period">.</span></h1><h2>Every hour counts.<br className="mobile-break" /> So does every person.</h2><p className="hero-description">When families are displaced, getting help to the right place at the right time can make all the difference. We built this to explore how better decisions could reduce the cost of waiting.</p><a className="hero-link" href="#explore">Explore the cost of delay <span><ArrowDown size={18} /></span></a></div>
+        <aside className="personal-note"><span className="eyebrow">WHY WE BUILT THIS</span><span className="quote-mark" aria-hidden="true">“</span><p>We are two Sudanese students. Our experiences of displacement inspired us to explore a question that matters deeply to us: <em>when help is limited, how can we make the time we have count?</em></p><div className="note-signoff"><span className="hand-drawn-line" aria-hidden="true" /><span>A project rooted in Sudan.<br />An invitation to think differently.</span></div><div className="replay-badge"><ShieldCheck size={17} /><span>Historical replay<small>Simulated operational assumptions</small></span></div></aside>
+      </section>
       <div className="context-banner"><Info size={16} /><p>{isDemoMode ? 'Demo simulation' : 'Scenario replay'}<span> · Tawila displacement context, April 2025. {isDemoMode ? 'All populations, inventories, allocations and community positions are illustrative.' : 'Operational assumptions are supplied by the backend.'}</span></p><span className="context-tag">7-DAY HORIZON</span></div>
+      <div className="chapter-heading" id="explore"><span className="chapter-number">01</span><div><span className="eyebrow">EXPLORE THE SCENARIO</span><h2>What changes when help comes later?</h2></div><p>One scenario. Four communities.<br />A limited supply, and a clock that keeps moving.</p></div>
       <div className="workspace-status" role="status" aria-live="polite"><span>{error ? 'Scenario update failed' : pending ? 'Updating scenario…' : `Showing ${policies[result?.policy ?? 'proportional'].toLowerCase()} · ${completedDelay}h response delay`}</span><span>{pending && <LoaderCircle size={12} className="spin" />}{result && pending ? `Previous results: +${completedDelay}h` : 'All times from scenario start'}</span></div>
       {error && <div className="error-banner" role="alert"><span>{error} {result ? 'Previous results are retained and labelled above.' : 'No results are available.'}</span><button onClick={dashboard.retry}>Retry</button></div>}
       <div className="primary-grid">
-        <div className={`map-column ${pending ? 'is-updating' : ''}`} aria-busy={pending}><CommunityMap communities={communities} selected={selected} onSelect={setSelected} delay={completedDelay} /></div>
+        <div className={`map-column ${pending ? 'is-updating' : ''}`} aria-busy={pending}><CommunityMap communities={communities} selected={selectedId} onSelect={setSelected} delay={completedDelay} /></div>
         <aside className="control-column" aria-label="Simulation controls and outcomes">
           <DelayControl delay={dashboard.delay} onChange={dashboard.setDelay} pending={pending} />
           <section className="panel impact-panel" aria-labelledby="impact-title" aria-busy={pending}>
-            <span className="eyebrow"><Activity size={14} /> PROJECTED IMPACT {isDemoMode && <span className="demo-label">DEMO</span>}</span>
+            <span className="eyebrow"><Activity size={14} /> THE COST OF DELAY {isDemoMode && <span className="demo-label">DEMO</span>}</span>
             <h2 id="impact-title">Cumulative unmet food assistance</h2><div className="impact-number">{result ? number(result.total_unmet_person_days) : '—'}<span>person-days</span></div>
             <div className="marginal-cost"><Clock3 size={15} /><span>{completedDelay === 72 ? 'Cost of the last hour' : 'Cost of one additional hour'}<strong>{result ? `≈ ${number(result.marginal_delay_cost_per_hour)}` : '—'} <small>person-days</small></strong></span></div>
             <div className="coverage-row"><span>Demand covered</span><strong>{result ? `${result.demand_coverage_pct.toFixed(1)}%` : '—'}</strong></div><div className="coverage-track"><span style={{ width: `${result?.demand_coverage_pct ?? 0}%` }} /></div>
             <p className="helper">A person-day is one person’s food assistance for one day. Values reflect the full seven-day horizon.</p>
           </section>
-          <section className="panel policy-panel" aria-labelledby="policy-title"><span className="eyebrow"><Truck size={14} /> RESPONSE STRATEGY</span><label id="policy-title" htmlFor="policy">Allocation policy</label><select id="policy" value={dashboard.policy} onChange={(event) => dashboard.setPolicy(event.target.value as Policy)}>{(Object.keys(policies) as Policy[]).map((policy) => <option key={policy} value={policy}>{policies[policy]}</option>)}</select>
-            <button className="primary-button" onClick={() => { if (dashboard.policy === 'optimized') dashboard.retry(); else dashboard.setPolicy('optimized') }} disabled={pending && !error}>{pending && !error ? <LoaderCircle size={15} className="spin" /> : dashboard.policy === 'optimized' ? <Check size={15} /> : <Activity size={15} />}{pending && !error ? 'Updating allocation…' : 'Optimize Aid Allocation'}<ArrowRight size={16} /></button><p className="helper">{isDemoMode ? 'Uses a fixed optimized-policy demo recipe, not a live solver.' : 'Requests the optimized policy from /api/simulate.'}</p></section>
+          <section className="panel policy-panel" aria-labelledby="policy-title"><span className="eyebrow"><Truck size={14} /> HOW SHOULD AID BE SHARED?</span><label id="policy-title" htmlFor="policy">Allocation policy</label><select id="policy" value={dashboard.policy} onChange={(event) => dashboard.setPolicy(event.target.value as Policy)}>{(Object.keys(policies) as Policy[]).map((policy) => <option key={policy} value={policy}>{policies[policy]}</option>)}</select>
+            <button className="primary-button" onClick={() => { if (dashboard.policy === 'optimized') dashboard.retry(); else dashboard.setPolicy('optimized') }} disabled={pending && !error}>{pending && !error ? <LoaderCircle size={15} className="spin" /> : dashboard.policy === 'optimized' ? <Check size={15} /> : <Activity size={15} />}{pending && !error ? 'Updating allocation…' : 'Optimize Aid Allocation'}<ArrowRight size={16} /></button><p className="helper">{isDemoMode ? 'A fixed demo recipe, not a mathematical optimum.' : 'Find an allocation within the model’s supply and delivery constraints.'}</p></section>
         </aside>
       </div>
-      <div className={`secondary-grid ${pending ? 'is-updating' : ''}`} aria-busy={pending}><PolicyComparison comparison={dashboard.comparison} delay={completedDelay} /><AllocationPanel result={result} selected={selected} onSelect={setSelected} /></div>
+      <DelayCurve delay={dashboard.delay} policy={dashboard.policy} onChange={dashboard.setDelay} />
+      <div className="chapter-heading"><span className="chapter-number">03</span><div><span className="eyebrow">DIFFERENT CHOICES, DIFFERENT OUTCOMES</span><h2>There is more than one way to share.</h2></div></div>
+      <div className={`secondary-grid ${pending ? 'is-updating' : ''}`} aria-busy={pending}><PolicyComparison comparison={dashboard.comparison} delay={completedDelay} /><AllocationPanel result={result} selected={selectedId} onSelect={setSelected} /></div>
       <div className="bottom-grid"><ExplanationPanel explanation={dashboard.explanation} pending={pending || !!error} explaining={dashboard.explaining} error={dashboard.explanationError} policy={policies[dashboard.policy]} onExplain={dashboard.explain} />
-        <section className="panel assumptions-panel"><span className="eyebrow"><Users size={14} /> KNOW WHAT YOU’RE LOOKING AT</span><h2>A decision aid, with context.</h2><p>{isDemoMode ? 'Four illustrative communities. Fixed population and food stocks. Hourly demand and delivery accounting. No forecast uncertainty or real-world recommendations.' : 'Results reflect backend assumptions. Verify the data and operational constraints before interpreting recommendations.'}</p><a href="https://www.unocha.org/sudan" target="_blank" rel="noreferrer">Sudan humanitarian context <ExternalLink size={13} /></a></section></div>
-      <footer><span><Clock3 size={13} /> THE COST OF WAITING <span> / </span> OXHACK 2026</span><span>{isDemoMode ? 'Illustrative simulation · Not operational guidance' : 'Historical replay · Decision-support prototype'}</span></footer>
+        <section className="panel assumptions-panel"><span className="eyebrow"><Users size={14} /> WHAT THE NUMBERS CAN’T TELL US</span><h2>A model is a starting point.</h2><p>{isDemoMode ? 'These four communities, populations and food stocks are illustrative. The demo accounts for hourly demand and deliveries, but not forecast uncertainty.' : 'These results depend on modelled populations, supply and delivery assumptions. Food quantities are person-day rations in a simulation, not verified inventory measurements.'} Local knowledge, safety and people’s own priorities belong in every real decision. This prototype is not operational guidance.</p><a href="https://www.unocha.org/sudan" target="_blank" rel="noreferrer">Read more about the humanitarian context <ExternalLink size={13} /></a></section></div>
+      <footer><div><span className="sudan-flag" aria-hidden="true" /><span className="footer-title">The Cost of Waiting<small>Made with purpose. Rooted in Sudan.</small></span></div><span>OxHack 2026<br />{isDemoMode ? 'Illustrative simulation · Not operational guidance' : 'Historical replay · Decision-support prototype'}</span><a href="#story">Back to the beginning ↑</a></footer>
     </main>
   </div>
 }

@@ -20,14 +20,14 @@ export interface Community {
   latitude: number | null
   longitude: number | null
   population: number
-  /** Inventory at the evaluation snapshot (demo: +72h, after deliveries, before demand). */
+  /** Inventory at +72h, after deliveries and before that hour's demand. */
   inventory_units: number
   /** First simulated hourly interval with unmet demand, relative to start; not a countdown. */
   time_to_shortage_hours: number | null
   /** State at the evaluation snapshot, not a summary of cumulative unmet demand. */
   status: CommunityStatus
   allocated_units: number
-  /** Planned delivery hour relative to scenario start; null means no planned arrival. */
+  /** First delivery hour relative to start; later deliveries may occur. Null means none. */
   arrival_hour: number | null
   unmet_person_days: number
   projected_demand_units?: number
@@ -56,3 +56,21 @@ export interface StrategyResult {
 export interface CompareResponse { strategies: StrategyResult[] }
 export interface ExplainResponse { explanation: string; source: 'gemini' | 'fallback' | 'demo' }
 export interface ScenariosResponse { scenarios: Scenario[] }
+
+/** GET /api/delay-curve uses the backend's decision_time information mode by default. */
+export interface DelayCurveRequest {
+  scenario_id: string
+  policy: Policy
+}
+
+export interface DelayCurvePoint {
+  delay_hours: number
+  total_unmet_person_days: number
+  demand_coverage_pct: number
+  marginal_delay_cost_per_hour: number
+}
+
+export interface DelayCurveResponse extends DelayCurveRequest {
+  information_mode: 'decision_time' | 'perfect_information'
+  points: DelayCurvePoint[]
+}
