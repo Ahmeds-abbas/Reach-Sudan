@@ -223,8 +223,8 @@ These notes describe how the backend implements this contract today. Pydantic mo
 | Question | Current backend behaviour |
 |---|---|
 | `arrival_hour` when nothing is delivered | `null` |
-| Evaluation time for `inventory_units` and `population` | The end of the 168-hour horizon (hour 167) |
-| Evaluation basis for `status` | The community's simulated demand coverage over the whole horizon, including deliveries: `adequate` at least 95%, `warning` at least 80%, `critical` below 80%. Thresholds are returned in `status_thresholds` |
+| Evaluation time for `inventory_units` and `population` | **Agreed: hour 72** (`snapshot_hour`). `inventory_units` is the stock at the start of hour 72, after that hour's arrivals and before its demand. End-of-horizon values are in `final_inventory_units` and `final_population` |
+| Evaluation basis for `status` | **Agreed, matching `frontend/README.md`:** `critical` if there is unmet demand in hour [72, 73); otherwise `warning` if any hour 73–96 has unmet demand (scheduled deliveries included); otherwise `adequate`. Deficits below 1e-6 food units count as numerical noise. A community can recover and be `adequate` at hour 72 while still having cumulative unmet person-days. The parameters are returned in `status_thresholds` |
 | Hourly timelines | Each community has an optional `trajectory` array sampled every 6 hours (population, demand, inventory, cumulative deliveries, cumulative unmet). The UI can ignore it |
 | Communities with no shortage | `time_to_shortage_hours: null`, `unmet_person_days: 0` |
 
@@ -232,6 +232,8 @@ These notes describe how the backend implements this contract today. Pydantic mo
 
 - `remaining_stock_units`: undispatched stock left in the supply depot at the end of the horizon.
 - `projected_demand_units`: the community's modelled food demand over the horizon (units, equal to person-days). `demand_coverage_pct` is calculated against the total of these.
+- Hour order: in each hour, deliveries arrive first, then demand is consumed, then new shipments are dispatched.
+- Delay: no shipment leaves before hour `delay_hours`, so every arrival is pushed back by the delay.
 - `allocated_units`: units **delivered** (arrived) to the community within the horizon.
 - `arrival_hour`: the hour of the **first** delivery. The backend makes multiple deliveries per community, and the trajectory shows the cumulative amount.
 - `marginal_delay_cost_per_hour`: `cost(d+1) − cost(d)`, except at d = 72, where it is `cost(72) − cost(71)`. The response field `marginal_delay_convention` says which was used. Under decision-time information the value can occasionally be negative (see `docs/methodology.md`).

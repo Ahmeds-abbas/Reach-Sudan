@@ -17,6 +17,9 @@ from .forecasting import DECISION_TIME, PERFECT, forecast_population
 from .simulation import SimulationResult, roll_inventory, simulate
 
 MAX_DELAY_HOURS = 72
+SNAPSHOT_HOUR = 72  # community status / inventory / population are reported at this hour (contract convention)
+WARNING_WINDOW_HOURS = 24
+SHORTAGE_TOLERANCE = 1e-6  # deficits below this many food units are numerical noise, not shortages
 POLICIES = {
     "proportional": ProportionalPolicy,
     "greedy": GreedyUrgencyPolicy,
@@ -55,22 +58,52 @@ def marginal_delay_cost(scenario_id: str, policy: str, delay_hours: int, mode: s
     return run(scenario_id, policy, hi, mode).total_unmet - run(scenario_id, policy, lo, mode).total_unmet, conv
 
 
-def community_status(coverage_pct: float, thresholds: dict) -> str:
-    if coverage_pct >= thresholds["adequate_min_coverage_pct"]:
-        return "adequate"
-    if coverage_pct >= thresholds["warning_min_coverage_pct"]:
-        return "warning"
-    return "critical"
+def snapshot_hour(scn: Scenario) -> int:
+    return min(int(scn.thresholds.get("snapshot_hour", SNAPSHOT_HOUR)), scn.horizon - 1)
+
+
+def shortage_tolerance(scn: Scenario) -> float:
+    return float(scn.thresholds.get("shortage_tolerance_units", SHORTAGE_TOLERANCE))
+
+
+def snapshot_status(unmet: np.ndarray, snap: int, window: int, tol: float) -> np.ndarray:
+    """Status at the snapshot hour (shared convention with frontend/README.md).
+
+    critical: unmet demand in hour [snap, snap+1);
+    warning:  otherwise, unmet demand in any hour snap+1 .. snap+window (scheduled deliveries included);
+    adequate: otherwise.
+    ``unmet`` has hours on the last axis; returns 0/1/2 codes for adequate/warning/critical.
+    """
+    critical = unmet[..., snap] > tol
+    warning = (unmet[..., snap + 1 : snap + 1 + window] > tol).any(axis=-1)
+    return np.where(critical, 2, np.where(warning, 1, 0))
+
+
+STATUS_NAMES = ("adequate", "warning", "critical")
 
 
 def community_metrics(scn: Scenario, res: SimulationResult, trajectory_step: int = 6) -> list[dict]:
+    """Per-community results.
+
+    ``population``, ``inventory_units`` and ``status`` describe the state at the
+    snapshot hour (72). ``inventory_units`` is the stock at the start of hour 72,
+    after that hour's arrivals and before its demand. ``status`` follows
+    ``snapshot_status``. ``unmet_person_days``, ``allocated_units`` and ``projected_demand_units``
+    are totals over the full horizon.
+    """
     out = []
     H = scn.horizon
+    snap = snapshot_hour(scn)
+    tol = shortage_tolerance(scn)
+    window = int(scn.thresholds.get("warning_window_hours", WARNING_WINDOW_HOURS))
+    status = snapshot_status(res.unmet, snap, window, tol)
+    prev_inventory = scn.initial_inventory if snap == 0 else res.inventory[:, snap - 1]
+    snap_inventory = prev_inventory + res.arrivals[:, snap]
     for i, c in enumerate(scn.communities):
         demand = float(res.demand[i].sum())
         unmet = float(res.unmet[i].sum())
         coverage = 100.0 if demand <= 0 else 100.0 * (1 - unmet / demand)
-        short = np.nonzero(res.unmet[i] > 1e-6)[0]
+        short = np.nonzero(res.unmet[i] > tol)[0]
         arrived = np.nonzero(res.arrivals[i] > 1e-6)[0]
         dispatched = np.nonzero(res.dispatch[i] > 1e-6)[0]
         hours = list(range(0, H, trajectory_step)) + ([H - 1] if (H - 1) % trajectory_step else [])
@@ -82,10 +115,10 @@ def community_metrics(scn: Scenario, res: SimulationResult, trajectory_step: int
                 "name": c.name,
                 "latitude": c.latitude,
                 "longitude": c.longitude,
-                "population": int(round(res.population[i, H - 1])),
-                "inventory_units": round(float(res.inventory[i, H - 1]), 1),
+                "population": int(round(res.population[i, snap])),
+                "inventory_units": round(max(float(snap_inventory[i]), 0.0), 1),
                 "time_to_shortage_hours": int(short[0]) if short.size else None,
-                "status": community_status(coverage, scn.thresholds),
+                "status": STATUS_NAMES[int(status[i])],
                 "allocated_units": round(float(res.arrivals[i].sum()), 1),
                 "arrival_hour": int(arrived[0]) if arrived.size else None,
                 "unmet_person_days": round(unmet, 1),
@@ -97,8 +130,11 @@ def community_metrics(scn: Scenario, res: SimulationResult, trajectory_step: int
                 "initial_inventory_units": round(float(scn.initial_inventory[i]), 1),
                 "demand_person_days": round(demand, 1),
                 "coverage_pct": round(coverage, 2),
+                "snapshot_hour": snap,
+                "final_population": int(round(res.population[i, H - 1])),
+                "final_inventory_units": round(float(res.inventory[i, H - 1]), 1),
                 "first_dispatch_hour": int(dispatched[0]) if dispatched.size else None,
-                "shortage_hours": int((res.unmet[i] > 1e-6).sum()),
+                "shortage_hours": int((res.unmet[i] > tol).sum()),
                 "data_label": c.data_label,
                 "trajectory": [
                     {
@@ -266,8 +302,8 @@ def monte_carlo(scenario_id: str, delay_hours: int, policies: list[str], n_sampl
         per_comm_dem = demand.sum(axis=2)
         totals = per_comm_unmet.sum(axis=1)
         weighted = (per_comm_unmet * scn.weights).sum(axis=1)
-        cov = 100.0 * (1 - per_comm_unmet / np.maximum(per_comm_dem, 1e-12))
-        critical = cov < scn.thresholds["warning_min_coverage_pct"]
+        status = snapshot_status(unmet, snapshot_hour(scn), int(scn.thresholds.get("warning_window_hours", WARNING_WINDOW_HOURS)), shortage_tolerance(scn))
+        critical = status == 2
         worst = np.sort(totals)[-max(1, int(np.ceil(0.05 * n_samples))):]
         results.append(
             {

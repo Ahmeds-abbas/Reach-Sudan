@@ -58,6 +58,23 @@ def test_simulate_contract(client, policy):
     assert sum(c["unmet_person_days"] for c in b["communities"]) == pytest.approx(b["total_unmet_person_days"], abs=1)
 
 
+def test_snapshot_convention(client):
+    from app.evaluation import run
+
+    b = client.post("/api/simulate", json={"scenario_id": "tawila_2025", "delay_hours": 10, "policy": "greedy"}).json()
+    res = run("tawila_2025", "greedy", 10)
+    for i, c in enumerate(b["communities"]):
+        assert c["snapshot_hour"] == 72
+        assert c["inventory_units"] == pytest.approx(res.inventory[i, 71] + res.arrivals[i, 72], abs=0.1)
+        expected = "critical" if res.unmet[i, 72] > 1e-6 else ("warning" if (res.unmet[i, 73:97] > 1e-6).any() else "adequate")
+        assert c["status"] == expected
+        assert c["population"] == round(res.population[i, 72])
+        if c["time_to_shortage_hours"] is None:
+            assert c["unmet_person_days"] == 0
+        if c["arrival_hour"] is not None:
+            assert c["arrival_hour"] >= 10 + c["transit_hours"]
+
+
 def test_compare_contract(client):
     b = client.post("/api/compare", json={"scenario_id": "tawila_2025", "delay_hours": 24}).json()
     assert [s["policy"] for s in b["strategies"]] == ["proportional", "greedy", "optimized"]
