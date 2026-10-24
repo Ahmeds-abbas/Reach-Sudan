@@ -10,10 +10,10 @@
   "observations_file": "raw/tawila_2025_observations.csv",
   "observation_time_convention": "An observation is timestamped at 12:00 local time on its observed_end date. Event-onset assumptions are timestamped at 00:00 on observed_start.",
   "availability_convention": "Data published on day D is usable by planners from 00:00 local time on day D+1.",
-  "trajectory_method": "Piecewise-linear interpolation through point estimates (lower bounds are used only for validation), held constant after the last point inside the data. Observations are cumulative stocks, so they are never summed as independent flows.",
+  "trajectory_method": "Piecewise-linear interpolation through point estimates (lower bounds are used only for validation), held constant after the last point inside the data. DTM figures are location (stock) estimates of people present, so they are never summed as independent flows.",
   "groups": {
     "tawila_new_arrivals": {
-      "label": "People newly displaced from Zamzam into Tawila locality (cumulative, departures assumed zero)",
+      "label": "Estimated Zamzam IDPs present in Tawila locality (DTM location counts; departures from Tawila assumed zero)",
       "monte_carlo_sigma": 0.133,
       "monte_carlo_sigma_source": "abs(ln(498955/436685)) from the IOM DTM revision of the Zamzam displacement total (Mobility Update 20). A rough proxy for count uncertainty."
     },
