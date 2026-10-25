@@ -8,11 +8,18 @@ import { AllocationPanel } from './components/Dashboard/AllocationPanel'
 import { ExplanationPanel } from './components/Gemini/ExplanationPanel'
 import { number, policies } from './components/Dashboard/format'
 import { useDashboard } from './hooks/useDashboard'
+import { useScenarioLab } from './hooks/useScenarioLab'
+import { ScenarioBuilder } from './components/ScenarioLab/ScenarioBuilder'
+import { ScenarioComparison } from './components/ScenarioLab/ScenarioComparison'
+import { Interventions } from './components/ScenarioLab/Interventions'
+import { Uncertainty } from './components/ScenarioLab/Uncertainty'
+import { BriefingAction } from './components/ScenarioLab/BriefingAction'
 import { isDemoMode } from './services/api'
 import type { Policy } from './types/api'
 
 function App() {
   const dashboard = useDashboard()
+  const lab = useScenarioLab(dashboard)
   const [selected, setSelected] = useState('community_a')
   const { result, pending, error } = dashboard
   const communities = result?.communities ?? []
@@ -32,7 +39,9 @@ function App() {
       <div className="chapter-heading" id="explore"><span className="chapter-number">01</span><div><span className="eyebrow">EXPLORE THE SCENARIO</span><h2>What changes when help comes later?</h2></div><p>One scenario. Four communities.<br />A limited supply, and a clock that keeps moving.</p></div>
       <div className="workspace-status" role="status" aria-live="polite"><span>{error ? 'Scenario update failed' : pending ? 'Updating scenario…' : `Showing ${policies[result?.policy ?? 'proportional'].toLowerCase()} · ${completedDelay}h response delay`}</span><span>{pending && <LoaderCircle size={12} className="spin" />}{result && pending ? `Previous results: +${completedDelay}h` : 'All times from scenario start'}</span></div>
       {error && <div className="error-banner" role="alert"><span>{error} {result ? 'Previous results are retained and labelled above.' : 'No results are available.'}</span><button onClick={dashboard.retry}>Retry</button></div>}
-      <div className="primary-grid">
+      <ScenarioBuilder lab={lab} pending={pending} />
+      {lab.draftChanged && <div className="draft-stale" aria-live="polite"><strong>Scenario draft changed.</strong> Displayed results are from the last calculated scenario, not these edits. Confirm supported parameters to recalculate.</div>}
+      <div className="primary-grid" id="scenario-results">
         <div className={`map-column ${pending ? 'is-updating' : ''}`} aria-busy={pending}><CommunityMap communities={communities} selected={selectedId} onSelect={setSelected} delay={completedDelay} /></div>
         <aside className="control-column" aria-label="Simulation controls and outcomes">
           <DelayControl delay={dashboard.delay} onChange={dashboard.setDelay} pending={pending} />
@@ -47,11 +56,16 @@ function App() {
             <button className="primary-button" onClick={() => { if (dashboard.policy === 'optimized') dashboard.retry(); else dashboard.setPolicy('optimized') }} disabled={pending && !error}>{pending && !error ? <LoaderCircle size={15} className="spin" /> : dashboard.policy === 'optimized' ? <Check size={15} /> : <Activity size={15} />}{pending && !error ? 'Updating allocation…' : 'Optimize Aid Allocation'}<ArrowRight size={16} /></button><p className="helper">{isDemoMode ? 'A fixed demo recipe, not a mathematical optimum.' : 'Find an allocation within the model’s supply and delivery constraints.'}</p></section>
         </aside>
       </div>
-      <DelayCurve delay={dashboard.delay} policy={dashboard.policy} onChange={dashboard.setDelay} />
+      {result?.effective_parameters && <section className="panel effective-parameters"><span className="eyebrow">ACTUALLY USED BY THE BACKEND</span><h2>Confirmed model parameters</h2><p>{number(result.effective_parameters.food_supply_units)} total food units over seven days · demand ×{result.effective_parameters.demand_multiplier} · transport {number(result.effective_parameters.transport_capacity_units_per_day)} units/day · reports up to {result.effective_parameters.information_lead_hours}h sooner.</p><ul>{result.effective_parameters.notes.map((note) => <li key={note}>{note}</li>)}</ul><p>Priority-weighted unmet need: {result.weighted_unmet_person_days === undefined ? 'unavailable' : number(result.weighted_unmet_person_days)} weighted person-days; unweighted: {number(result.total_unmet_person_days)}. The optimizer minimizes priority-weighted need, not necessarily the unweighted total. Forecast-driven decisions can underperform greedy. Food gaps are not deaths or lives saved.</p></section>}
+      <DelayCurve overrides={dashboard.overrides} result={pending ? null : result} delay={dashboard.delay} policy={dashboard.policy} onChange={dashboard.setDelay} />
       <div className="chapter-heading"><span className="chapter-number">03</span><div><span className="eyebrow">DIFFERENT CHOICES, DIFFERENT OUTCOMES</span><h2>There is more than one way to share.</h2></div></div>
       <div className={`secondary-grid ${pending ? 'is-updating' : ''}`} aria-busy={pending}><PolicyComparison comparison={dashboard.comparison} delay={completedDelay} /><AllocationPanel result={result} selected={selectedId} onSelect={setSelected} /></div>
-      <div className="bottom-grid"><ExplanationPanel explanation={dashboard.explanation} pending={pending || !!error} explaining={dashboard.explaining} error={dashboard.explanationError} policy={policies[dashboard.policy]} onExplain={dashboard.explain} />
+      <div className="chapter-heading"><span className="chapter-number">04</span><div><span className="eyebrow">SCENARIO LAB / LOOK BEYOND ONE RESULT</span><h2>Compare, question, understand.</h2></div></div>
+      <div className="lab-results-grid"><Interventions lab={lab} /><ScenarioComparison lab={lab} /></div>
+      <Uncertainty lab={lab} />
+      <div className="bottom-grid"><ExplanationPanel explanation={dashboard.explanation} pending={pending || !!error || lab.draftChanged} explaining={dashboard.explaining} error={dashboard.explanationError} policy={policies[result?.policy ?? dashboard.policy]} onExplain={dashboard.explain} result={result} />
         <section className="panel assumptions-panel"><span className="eyebrow"><Users size={14} /> WHAT THE NUMBERS CAN’T TELL US</span><h2>A model is a starting point.</h2><p>{isDemoMode ? 'These four communities, populations and food stocks are illustrative. The demo accounts for hourly demand and deliveries, but not forecast uncertainty.' : 'These results depend on modelled populations, supply and delivery assumptions. Food quantities are person-day rations in a simulation, not verified inventory measurements.'} Local knowledge, safety and people’s own priorities belong in every real decision. This prototype is not operational guidance.</p><a href="https://www.unocha.org/sudan" target="_blank" rel="noreferrer">Read more about the humanitarian context <ExternalLink size={13} /></a></section></div>
+      <BriefingAction lab={lab} />
       <footer><div><span className="sudan-flag" aria-hidden="true" /><span className="footer-title">The Cost of Waiting<small>Made with purpose. Rooted in Sudan.</small></span></div><span>OxHack 2026<br />{isDemoMode ? 'Illustrative simulation · Not operational guidance' : 'Historical replay · Decision-support prototype'}</span><a href="#story">Back to the beginning ↑</a></footer>
     </main>
   </div>

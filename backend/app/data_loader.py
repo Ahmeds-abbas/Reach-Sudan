@@ -17,6 +17,7 @@ import json
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from functools import lru_cache
+from math import inf
 from pathlib import Path
 
 import numpy as np
@@ -32,7 +33,7 @@ class Observation:
     id: str
     group: str
     hour: float  # observation time relative to scenario start
-    available_hour: float  # when planners could first use it
+    available_hour: float  # D+1; infinity means publication date unknown, never available
     value: float
     value_type: str
     source_id: str
@@ -120,7 +121,11 @@ def _load_observations(path: Path, start: datetime) -> list[Observation]:
                 hour = _hours_since(start, row["observed_start"], 0)
             else:
                 hour = _hours_since(start, row["observed_end"], 12)
-            available = _hours_since(start, row["publication_date"], 0) + 24.0
+            # An as-of date or plan-period start is not a publication date.
+            # Undated retrospective evidence may score the replay, but must not
+            # enter a decision-time forecast (including faster-data variants).
+            published = row["publication_date"].strip()
+            available = _hours_since(start, published, 0) + 24.0 if published else inf
             obs.append(
                 Observation(
                     id=row["observation_id"],
@@ -135,7 +140,7 @@ def _load_observations(path: Path, start: datetime) -> list[Observation]:
                     verification_status=row["verification_status"],
                     observed_start=row["observed_start"],
                     observed_end=row["observed_end"],
-                    publication_date=row["publication_date"],
+                    publication_date=published,
                     checked_against=row.get("checked_against", ""),
                     check_notes=row.get("check_notes", ""),
                 )
@@ -163,6 +168,13 @@ def _trajectory(points: list[tuple[float, float]], horizon: int) -> tuple[np.nda
 
 def _validate(scn: Scenario) -> list[str]:
     warnings = []
+    if any(not o.publication_date for o in scn.observations):
+        warnings.append("Undated source publications are excluded from decision-time forecasts.")
+    if any(o.group == "tawila_existing_idps" and o.available_hour >= scn.horizon for o in scn.observations):
+        warnings.append(
+            "The March Tawila caseload is retrospective scoring evidence, not April planner information. "
+            "No eligible report for this group means a zero forecast (missing information, not zero population)."
+        )
     for o in scn.observations:
         if o.value < 0:
             raise ValueError(f"Negative observation {o.id}")
@@ -204,6 +216,11 @@ def load_scenario(path: Path) -> Scenario:
         group_population[gid], labels = _trajectory(points, H)
         if "trajectory" in g:
             labels = ["hypothetical"] * H
+        else:
+            # A point used as an interpolation anchor may itself be derived or
+            # assumed. Do not export it as an unqualified measured observation.
+            anchor_types = {o.hour: o.value_type for o in observations if o.group == gid and o.value_type in POINT_TYPES}
+            labels = [anchor_types[float(h)] if label == "observed" else label for h, label in enumerate(labels)]
         group_value_type[gid] = labels
 
     communities = [

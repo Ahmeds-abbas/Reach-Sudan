@@ -35,7 +35,7 @@ hour,local_time,group,population,value_type
 33,2025-04-17T09:00:00+02:00,tawila_new_arrivals,177455.5,interpolated
 34,2025-04-17T10:00:00+02:00,tawila_new_arrivals,178615.3,interpolated
 35,2025-04-17T11:00:00+02:00,tawila_new_arrivals,179775.2,interpolated
-36,2025-04-17T12:00:00+02:00,tawila_new_arrivals,180935.0,observed
+36,2025-04-17T12:00:00+02:00,tawila_new_arrivals,180935.0,derived_point_estimate
 37,2025-04-17T13:00:00+02:00,tawila_new_arrivals,181444.9,interpolated
 38,2025-04-17T14:00:00+02:00,tawila_new_arrivals,181954.7,interpolated
 39,2025-04-17T15:00:00+02:00,tawila_new_arrivals,182464.6,interpolated

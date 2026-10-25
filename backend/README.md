@@ -20,7 +20,7 @@ Reproduce and validate the published results (writes `docs/results.md` and `data
 cd backend && python -m scripts.reproduce_results
 ```
 
-Environment variables (see `.env.example`):
+Environment variables (see `.env.example`). For local development, put them in `backend/.env`, which is loaded automatically at startup. Real environment variables take precedence. `.env` is git-ignored. Check the setup with `GET /api/gemini/status`, which never reveals the key.
 
 - `GEMINI_API_KEY`: optional. Without it, `/api/explain` returns a template explanation with `source: "fallback"`.
 - `GEMINI_MODEL`
@@ -75,6 +75,15 @@ Free tiers that sleep when idle need about 30 s after waking before slider reque
 | POST | `/api/montecarlo` | `{scenario_id, delay_hours, policies?, n_samples<=2000, seed}` |
 | GET | `/api/scenarios/{id}/provenance` | Observations, sources and simulated assumptions, kept separate |
 | GET | `/api/scenarios/{id}/forecasts` | Forecast vintages against the realised population |
+| POST | `/api/parse-scenario` | Plain language → proposed parameters (needs confirmation; Gemini or rule-based) |
+| POST | `/api/interventions` | "What would help most?" Re-runs the solver per intervention and ranks them |
+| POST | `/api/scenario-compare` | Two parameter sets side by side |
+| POST | `/api/delay-curve` | Delay curve for a customised scenario |
+| POST | `/api/briefing` | Export-ready briefing (JSON + Markdown) |
+| GET | `/api/demo` | Guided demo steps with live-computed highlights (see `docs/demo.md`) |
+| GET | `/api/gemini/status` | Whether Gemini is configured (never reveals the key) |
+
+Most POST endpoints accept optional `overrides` (food supply, demand, transport capacity, information lead). See the v2 section of `docs/api-contract.md`.
 
 Top-level: `remaining_stock_units` is undispatched depot stock at the end of the horizon. `horizon_hours` is 168.
 
@@ -101,7 +110,11 @@ app/
   baselines.py     proportional and greedy urgency
   allocation.py    rolling-horizon LP (scipy linprog / HiGHS)
   evaluation.py    metrics, cost of delay, compare, Monte Carlo
-  gemini.py        grounded explanations with a template fallback
+  gemini.py        grounded explanations with number checking and a template fallback
+  scenario_params.py  what-if overrides, applied in one place to a copy of the scenario
+  scenario_parser.py  natural-language scenario builder (Gemini + rule-based fallback)
+  interventions.py    intervention ranking
+  briefing.py         scenario comparison, briefing export, demo configuration
   schemas.py       Pydantic API contract
   main.py          FastAPI app
 ```

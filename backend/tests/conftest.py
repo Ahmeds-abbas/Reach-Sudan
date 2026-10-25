@@ -8,6 +8,15 @@ import pytest
 from app.data_loader import Community, Scenario
 
 
+@pytest.fixture(autouse=True)
+def offline_gemini_by_default(monkeypatch):
+    """Local .env keys must never turn regression tests into paid live requests.
+
+    Individual Gemini tests explicitly install fake keys and mock the SDK.
+    """
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+
 def make_scenario(
     populations,
     *,

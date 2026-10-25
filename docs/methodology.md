@@ -62,7 +62,7 @@ Each observation has an `observation_hour` and an `available_hour`. The conventi
 1. score outcomes, and
 2. build the `perfect_information` benchmark, which is always labelled as a hindsight bound.
 
-**Forecast:** a damped trend. The slope between the last two available observations is extrapolated as `P(h) = v_last + slope * τ (1 - e^{-(h - h_last)/τ})`, with τ = 48 h. Lower bounds such as MSF's "more than 10,000" are used as point estimates because they were the only figures planners had. That is one reason early forecasts are far too low. The `/api/scenarios/{id}/forecasts` endpoint shows each forecast vintage against the realised trajectory.
+**Forecast:** a damped trend. The slope between the last two available observations is extrapolated as `P(h) = v_last + slope * τ (1 - e^{-(h - h_last)/τ})`, with τ = 48 h. Treating MSF lower bounds as points is a modelling assumption, not evidence that these were all the figures historical planners had. Unknown publication dates are excluded. The March stock is retrospectively reported in October and is not available to April forecasts; a group without an eligible report has a zero forecast (missing information, not zero population). Initial physical inventory is still a simulated assumption scaled to retrospective scoring population. The `/api/scenarios/{id}/forecasts` endpoint shows each forecast vintage against the realised trajectory. See [the final historical audit](historical-verification-final.md) for changed decision-time results and verification limits.
 
 ## Cost of delay
 
@@ -78,11 +78,28 @@ Each observation has an `observation_hour` and an `available_hour`. The conventi
 
 A community can recover from an earlier shortage and be `adequate` at hour 72 while still having cumulative unmet person-days. `time_to_shortage_hours` is the first simulated hour with unmet demand, which is separate from status. `inventory_units` is the stock at the start of hour 72, after that hour's arrivals and before its demand.
 
+## Scenario overrides (what-if parameters)
+
+`backend/app/scenario_params.py` is the single place where overrides are applied. A customised run uses a **copy** of the scenario. Its depot stock and inflow are scaled by `food_supply_multiplier`, and its hourly capacity by `transport_capacity_multiplier`. Its population, demand and the observation values planners see are scaled by `demand_multiplier`. The copy also gets its own forecast cache. The original scenario and the files in `data/raw` are never modified. All three policies run on the same copy.
+
+Genuine invariants, tested in `tests/test_overrides.py`:
+- dispatch never exceeds the scaled supply or the scaled hourly capacity;
+- nothing is dispatched before the delay;
+- inventory balance holds;
+- with perfect information, the LP is no worse than either baseline on its weighted objective;
+- with perfect information, the optimum cannot improve when capacity or supply is reduced.
+
+Outcomes under **decision-time** information are not guaranteed to be monotone in the parameters, because decisions depend on forecasts.
+
+**Faster-data counterfactual (`information_lead_hours`).** Each dated report becomes available up to N hours sooner, but never before its observation time. Report values are unchanged; unknown publication dates remain unavailable. The DTM 17 April report is timestamped at hour 36 (noon convention), published on 17 April, and becomes usable at hour 48 (18 April 00:00). Thus 12 hours is the most this report can gain. Availability is not publication. The retrospective October baseline cannot enter April forecasts even at the maximum 72-hour lead. Previously quoted intervention percentages used the incorrectly backdated baseline and are superseded; use the live intervention endpoint for current results. The value of information depends on how it is used.
+
+**Forecast limitation (scarce supply).** Forecasts can overshoot and commit scarce food to the wrong community or time. The LP's weighted-objective guarantee applies to its supplied forecast, not to realised outcomes under incomplete information. Earlier quantitative examples relied on the incorrectly backdated March report and are not current regression results. The historical audit changes information eligibility, not the optimizer, and does not add a synthetic contemporaneous baseline to conceal missing evidence.
+
 ## Monte Carlo (`/api/montecarlo`)
 
 This is an open-loop evaluation of each policy's deterministic dispatch plan under sampled uncertainty, using common random numbers across policies (seeded `numpy.random.default_rng`, 500 samples by default, at most 2,000).
 
-- **Population:** each group's realised trajectory is multiplied by `exp(σZ)`. For new arrivals, σ = 0.133 = |ln(498,955 / 436,685)|, the size of a documented DTM revision of the Zamzam total. For the existing caseload, σ = 0.05 (assumed).
+- **Population:** each group's realised trajectory is multiplied by `exp(σZ)`. For new arrivals, σ = 0.133 approximately equals |ln(498,955 / 436,685)|, figures corroborated in indexed IOM Update 009. This retrospective change partly reflects departures from Sudan, not solely measurement error; using it as uncertainty is an uncalibrated sensitivity assumption, not April planning information. For the existing caseload, σ = 0.05 (assumed).
 - **Transit:** each community and dispatch day draws extra hours from Gamma(k = 2, mean = 6 h), rounded to whole hours. Late convoys wait for the next delivery window. Arrivals after `H` are lost to the horizon.
 - **Outputs:** the mean, standard deviation, 5th/50th/95th percentiles, CVaR95 (the mean of the worst 5% of samples), and the probability that any community is critical at hour 72.
 
