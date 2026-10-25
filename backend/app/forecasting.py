@@ -1,8 +1,10 @@
-"""Decision-time population forecasts, built only from observations available at that time.
+"""Decision-time forecasts from eligible reports or explicitly hypothetical priors.
 
 This is the module that prevents hindsight leakage. A policy that decides at
 hour ``t`` gets ``forecast_demand(scn, t, mode)``, which uses only the
-observations with ``available_hour <= t``. The realised trajectory
+observations with ``available_hour <= t``, or a configured planning prior when
+that group has no eligible reports. Priors are never fabricated observations.
+The realised trajectory
 (``Scenario.population``) is used only when ``mode == "perfect_information"``.
 That mode is a hindsight benchmark and is always labelled as one.
 """
@@ -26,7 +28,8 @@ def damped_trend(obs: list[Observation], hours: np.ndarray, damping: float) -> n
 
     P(h) = v_last + slope * damping * (1 - exp(-(h - h_last) / damping)) for h >= h_last.
     Earlier hours are interpolated between the available observations. With no
-    observations the forecast is zero, meaning the planner has no information.
+    observations this report-only helper returns zero; the group forecaster
+    applies any configured planning prior separately. Unknown is not measured zero.
     """
     if not obs:
         return np.zeros_like(hours, dtype=float)
@@ -52,11 +55,44 @@ def _compute_forecast(scn: Scenario, signature: tuple[str, ...], mode: str) -> n
     allowed = set(signature)
     hours = np.arange(scn.horizon, dtype=float)
     damping = float(scn.forecast.get("damping_hours", 48.0))
-    by_group = {
-        g: damped_trend([o for o in scn.observations if o.group == g and o.id in allowed], hours, damping)
-        for g in scn.group_population
-    }
+    by_group = {}
+    for group in scn.group_population:
+        reports = [o for o in scn.observations if o.group == group and o.id in allowed]
+        prior = scn.groups[group].get("planning_prior")
+        # An eligible report supersedes the whole prior, even if it reports
+        # zero. Never add prior population to the same group's observations.
+        if not reports and prior is not None:
+            by_group[group] = np.full_like(hours, float(prior["population"]))
+        else:
+            by_group[group] = damped_trend(reports, hours, damping)
     return np.vstack([by_group[c.group] * c.share for c in scn.communities])
+
+
+def forecast_information(scn: Scenario, t: int, mode: str = DECISION_TIME) -> dict:
+    """Expose unknown / assumed / eligible-report inputs without calling priors observations."""
+    information = {}
+    for group, config in scn.groups.items():
+        reports = available_observations(scn, group, t)
+        prior = config.get("planning_prior")
+        if mode == PERFECT or scn.forecast.get("method") == "perfect":
+            information[group] = {"basis": "perfect_information_benchmark", "observation_ids": []}
+        elif reports:
+            information[group] = {
+                "basis": "eligible_reports", "observation_ids": [o.id for o in reports],
+                "value_types": sorted({o.value_type for o in reports}),
+            }
+        elif prior is not None:
+            information[group] = {
+                "basis": "hypothetical_planning_prior", "observation_ids": [],
+                "population": float(prior["population"]), "rationale": prior["rationale"],
+                "classification": prior["classification"],
+            }
+        else:
+            information[group] = {
+                "basis": "unknown", "observation_ids": [],
+                "note": "No eligible report or configured prior; numerical zero is not evidence of an empty group.",
+            }
+    return information
 
 
 def forecast_population(scn: Scenario, t: int, mode: str = DECISION_TIME) -> np.ndarray:
@@ -94,6 +130,7 @@ def forecast_vintages(scn: Scenario, step_hours: int = 6) -> list[dict]:
             {
                 "available_from_hour": t,
                 "observations_used": list(sig),
+                "group_information": forecast_information(scn, t),
                 "hours": hours,
                 "forecast_population": [round(float(fc[h]), 1) for h in hours],
                 "realised_population": [round(float(real[h]), 1) for h in hours],

@@ -14,10 +14,9 @@ import logging
 import os
 import re
 
-from .data_loader import get_scenario
 from .evaluation import compare_payload, simulate_payload, snapshot_hour
 from .interventions import evaluate_interventions
-from .scenario_params import BASELINE, Params
+from .scenario_params import BASELINE, Params, variant
 from .gemini_retry import HTTP_TIMEOUT_MS, generate_with_retry
 
 log = logging.getLogger("uvicorn.error")
@@ -30,7 +29,7 @@ Rules:
 - Do not do your own arithmetic. Quote numbers as given (you may round them, e.g. 297,052 -> about 297,000).
 - Never claim lives saved, deaths, or real-world impact. These are simulation outcomes, not measured aid deliveries.
 - Population figures are partly observed and partly interpolated or split by assumption. Supply, capacity, logistics and any parameter overrides are SIMULATED or hypothetical assumptions. Say so briefly.
-- Respect provenance_notes. Retrospective scoring evidence is not contemporaneous planner knowledge. Missing eligible reports mean missing information, NOT zero people. Never describe this restricted model information set as everything historical planners actually knew.
+- Respect provenance_notes and forecast_information_at_first_decision. Retrospective scoring evidence is not contemporaneous planner knowledge. A hypothetical planning prior estimates demand when eligible reports are absent; it is NOT a measured or verified population count, and reports replace it rather than being added. Missing eligible reports do NOT mean zero people. Never describe this restricted model information set as everything historical planners actually knew.
 - Units: one food unit = one person's daily ration, so unmet units = unmet person-days.
 - The optimizer minimises priority-weighted unmet need, not necessarily the unweighted total. Label both distinctly. A person-day equivalence is NOT a count of actual people reached. Adequate status at hour 72 does not erase shortages earlier in the 168-hour horizon.
 - TEMPORAL SCOPES ARE DISTINCT: whenever you mention a community's adequate/warning/critical status, explicitly say "at hour 72" (or "at the +72-hour snapshot") in that sentence. Status never describes the entire week. Coverage percentages and unmet person-days are cumulative across the full 168 hours (seven days), NOT hour-72 coverage or shortage. Say "cumulative seven-day demand coverage" or "unmet person-days over 168 hours" alongside these quantities. A community can recover by hour 72 after earlier shortages, or face shortages later. For example, use computed values in this form: "[Community] is classified as adequate at hour 72, although its cumulative seven-day demand coverage is [computed coverage]%, reflecting shortages at other times." Never invent or copy example numbers. Do not say only "adequate with X% coverage" or imply adequate for the whole week.
@@ -42,7 +41,7 @@ If the JSON contains a "user_question", answer that question first in 2-4 senten
 
 
 def build_grounding(scenario_id: str, delay_hours: int, policy: str, params: Params = BASELINE) -> dict:
-    scn = get_scenario(scenario_id)
+    scn = variant(scenario_id, params.key())
     sim = simulate_payload(scenario_id, delay_hours, policy, params=params)
     cmp = compare_payload(scenario_id, delay_hours, params=params)
     ivs = evaluate_interventions(scenario_id, delay_hours, policy, params)

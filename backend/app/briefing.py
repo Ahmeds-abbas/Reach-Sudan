@@ -20,7 +20,8 @@ DISCLAIMERS = [
     "Displacement evidence has mixed verification levels (MSF primary webpages, indexed IOM webpages, and secondary reports); "
     "the hourly trajectory is interpolated and the split across reception sites is hypothetical.",
     "The March Tawila caseload is retrospective evidence published in October, excluded from April decision-time forecasts. "
-    "Missing planner information is not a zero population. See source verification notes and dates.",
+    "Missing planner information is not zero population: configured hypothetical planning priors are separate assumptions, "
+    "superseded by eligible reports. See effective-parameter notes and source verification dates.",
     "Food supply, transport capacity, transit times, delivery windows and priority weights are simulated assumptions.",
     "Monte Carlo percentiles describe spread under assumed distributions; they are not calibrated confidence intervals.",
     "Intervention rankings compare modelled effectiveness only; no costs are included.",
@@ -166,7 +167,7 @@ def _markdown(d: dict) -> str:
         f"- Food supply: {p['food_supply_units']:,.0f} units ({_rel(p['food_supply_multiplier'])})",
         f"- Demand: {p['demand_units']:,.0f} units ({_rel(p['demand_multiplier'], hypothetical=True)})",
         f"- Transport capacity: {p['transport_capacity_units_per_day']:,.0f} units/day ({_rel(p['transport_capacity_multiplier'])})",
-    ] + ([f"- Displacement reports available up to {p['information_lead_hours']} h sooner (counterfactual)"]
+    ] + [f"- {note}" for note in p.get("notes", [])] + ([f"- Displacement reports available up to {p['information_lead_hours']} h sooner (counterfactual)"]
          if p.get("information_lead_hours") else []) + [
         "",
         "## Results",

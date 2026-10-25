@@ -47,8 +47,8 @@ export function DelayCurve({ delay, policy, onChange, overrides, result }: Props
         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
           <AreaChart data={curve.points} margin={CHART_MARGIN} accessibilityLayer={false}>
             <CartesianGrid stroke="#d9dfd6" vertical={false} strokeDasharray="2 5" />
-            <XAxis dataKey="delay_hours" type="number" domain={[0, 72]} ticks={[0, 12, 24, 36, 48, 60, 72]} tick={{ fill: '#525d52', fontSize: 12 }} tickFormatter={(value: number) => `${value}h`} axisLine={false} tickLine={false} />
-            <YAxis tick={{ fill: '#525d52', fontSize: 12 }} tickFormatter={(value: number) => new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 1 }).format(value)} width={Y_AXIS_WIDTH} axisLine={false} tickLine={false} domain={[0, 'auto']} />
+            <XAxis dataKey="delay_hours" type="number" domain={[0, 72]} ticks={[0, 12, 24, 36, 48, 60, 72]} tick={{ fill: '#525d52', fontSize: 'var(--text-chart)' }} tickFormatter={(value: number) => `${value}h`} axisLine={false} tickLine={false} />
+            <YAxis tick={{ fill: '#525d52', fontSize: 'var(--text-chart)' }} tickFormatter={(value: number) => new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 1 }).format(value)} width={Y_AXIS_WIDTH} axisLine={false} tickLine={false} domain={[0, 'auto']} />
             <Tooltip contentStyle={{ background: '#ffffff', border: '1px solid #c4ccbf', borderRadius: 3, color: '#111111', padding: '12px 16px' }} labelFormatter={(label) => `${label}h response delay`} formatter={(value) => [`${number(Number(value))} person-days`, 'Cumulative unmet assistance']} />
             <Area type="linear" dataKey="total_unmet_person_days" stroke="#CE1126" strokeWidth={2.5} fill="#CE1126" fillOpacity={0.045} isAnimationActive={false} activeDot={{ r: 5, stroke: '#ffffff', fill: '#CE1126' }} />
             <ReferenceLine x={delay} stroke="#111111" strokeDasharray="3 5" />

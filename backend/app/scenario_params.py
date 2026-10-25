@@ -9,7 +9,7 @@ multiplier on the scenario's baseline:
   hour 0 is physical stock and is not scaled.
 * demand: a hypothetical sensitivity. The population trajectory, and therefore
   hourly demand, is scaled. The observations planners see are scaled by the same
-  factor, so the information lag stays the same and only the size of the crisis
+  factor, as are configured hypothetical planning priors, so the information lag stays the same and only the size of the crisis
   changes. The historical observation files and the baseline scenario are never
   modified: a variant is a separate copy.
 * transport capacity: the hourly dispatch capacity is scaled.
@@ -31,7 +31,7 @@ import dataclasses
 from dataclasses import dataclass
 from functools import lru_cache
 
-from .data_loader import Scenario, get_scenario
+from .data_loader import Scenario, _validate, get_scenario
 
 MULT_MIN = 0.25
 MULT_MAX = 2.0
@@ -105,18 +105,26 @@ def variant(scenario_id: str, key: tuple = BASELINE_KEY) -> Scenario:
         dataclasses.replace(o, value=o.value * demand, available_hour=max(o.hour, o.available_hour - lead))
         for o in scn.observations
     ]
-    return dataclasses.replace(
+    customised = dataclasses.replace(
         scn,
         population=scn.population * demand,
         demand=scn.demand * demand,
         group_population={g: v * demand for g, v in scn.group_population.items()},
         observations=observations,
+        groups={
+            group: {**config, **({"planning_prior": {
+                **config["planning_prior"], "population": config["planning_prior"]["population"] * demand,
+            }} if config.get("planning_prior") is not None else {})}
+            for group, config in scn.groups.items()
+        },
         depot_initial_stock=scn.depot_initial_stock * supply,
         depot_inflow=scn.depot_inflow * supply,
         capacity=scn.capacity * capacity,
-        forecast_cache={},  # forecasts depend on the (scaled) observations
+        forecast_cache={},  # forecasts depend on both scaled reports and scaled priors
         validation_warnings=list(scn.validation_warnings),
     )
+    customised.validation_warnings = _validate(customised)
+    return customised
 
 
 def effective_parameters(scenario_id: str, params: Params, delay_hours: int, policy: str | None) -> dict:
@@ -126,6 +134,13 @@ def effective_parameters(scenario_id: str, params: Params, delay_hours: int, pol
     cap = baseline_capacity_per_day(base)
     demand = float(base.demand.sum())
     notes = []
+    for group, config in base.groups.items():
+        prior = config.get("planning_prior")
+        if prior is not None:
+            notes.append(
+                f"Hypothetical planning prior for {group}: {prior['population'] * params.demand_multiplier:,.0f} people "
+                "if no eligible report is available. Not a verified historical observation; an eligible report replaces it."
+            )
     if params.food_supply_multiplier != 1.0:
         notes.append("Food supply differs from the baseline: a hypothetical operational assumption.")
     if params.demand_multiplier != 1.0:

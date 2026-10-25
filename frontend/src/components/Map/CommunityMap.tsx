@@ -48,7 +48,7 @@ export function CommunityMap({ communities, selected, onSelect, delay }: Props) 
               className: `community-map-marker marker-${community.status} ${community.id === selectedCommunity?.id ? 'marker-selected' : ''}`,
               // Static markup and internal numeric index only; backend text is rendered by React below.
               html: `<span class="marker-pin"><span>${String(index + 1).padStart(2, '0')}</span></span>`,
-              iconSize: [40, 52], iconAnchor: [20, 52], tooltipAnchor: [0, -55],
+              iconSize: [40, 52], iconAnchor: [20, 52], tooltipAnchor: [0, 0],
             })}
             eventHandlers={{ click: () => onSelect(community.id), keydown: (event: LeafletKeyboardEvent) => {
               if (event.originalEvent.key === 'Enter' || event.originalEvent.key === ' ') {
@@ -57,7 +57,7 @@ export function CommunityMap({ communities, selected, onSelect, delay }: Props) 
                 onSelect(community.id)
               }
             } }}>
-            <Tooltip key={community.id === selectedCommunity?.id ? 'selected' : 'hover'} direction="top" permanent={community.id === selectedCommunity?.id} className="community-tooltip"><strong>{community.name}</strong><span>{statuses[community.status]} · {number(community.unmet_person_days)} unmet person-days</span></Tooltip>
+            <Tooltip key={community.id === selectedCommunity?.id ? 'selected' : 'hover'} direction="bottom" opacity={1} permanent={community.id === selectedCommunity?.id} className="community-tooltip"><strong>{community.name}</strong><span>{statuses[community.status]} · {number(community.unmet_person_days)} unmet person-days</span></Tooltip>
           </Marker>)}
         </MapContainer>
         <div className="map-context"><span className="eyebrow">NORTH DARFUR / SUDAN</span><strong>Tawila</strong><small>{mapped.length ? 'Verified geographic context' : 'Geographic context · no community locations supplied'}</small></div>

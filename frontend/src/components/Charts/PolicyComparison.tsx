@@ -15,8 +15,8 @@ export function PolicyComparison({ comparison, delay }: { comparison: CompareRes
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
         <BarChart data={data} layout="vertical" margin={{ top: 8, right: 20, left: 0, bottom: 0 }} accessibilityLayer>
           <CartesianGrid stroke="#dce1d8" horizontal={false} strokeDasharray="2 4" />
-          <XAxis type="number" tick={{ fill: '#555f54', fontSize: 11 }} tickFormatter={(value: number) => `${Math.round(value / 1000)}k`} axisLine={false} tickLine={false} />
-          <YAxis type="category" dataKey="name" width={112} tick={{ fill: '#323c33', fontSize: 11 }} axisLine={false} tickLine={false} />
+          <XAxis type="number" tick={{ fill: '#555f54', fontSize: 'var(--text-chart)' }} minTickGap={24} tickFormatter={(value: number) => `${Math.round(value / 1000)}k`} axisLine={false} tickLine={false} />
+          <YAxis type="category" dataKey="name" width={150} tick={{ fill: '#323c33', fontSize: 'var(--text-chart)' }} axisLine={false} tickLine={false} />
           <Tooltip cursor={{ fill: '#007A3D06' }} contentStyle={{ background: '#ffffff', border: '1px solid #c4ccbf', borderRadius: 3, color: '#111111' }} formatter={(value) => [`${number(Number(value))} person-days`, 'Unmet assistance']} />
           <Bar dataKey="total_unmet_person_days" barSize={20} radius={[0, 1, 1, 0]} isAnimationActive={false}>{data.map((s) => <Cell key={s.policy} fill={colors[s.policy]} />)}</Bar>
         </BarChart>

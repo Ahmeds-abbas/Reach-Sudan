@@ -4,7 +4,8 @@ Observed data (``data/raw``) and simulated assumptions (``data/scenarios``) are
 kept in separate files and stay separate in memory. ``Scenario.population`` is
 the *realised* trajectory used to score outcomes. Planners never read it
 directly. They only see ``Scenario.observations`` once each observation's
-``available_hour`` has passed (see ``forecasting.py``).
+``available_hour`` has passed, or explicitly hypothetical group planning priors
+when no eligible report exists (see ``forecasting.py``).
 
 Time convention: hour ``t`` is the interval [start + t h, start + (t+1) h).
 All hours are relative to the scenario start.
@@ -17,7 +18,7 @@ import json
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from functools import lru_cache
-from math import inf
+from math import inf, isfinite
 from pathlib import Path
 
 import numpy as np
@@ -173,7 +174,24 @@ def _validate(scn: Scenario) -> list[str]:
     if any(o.group == "tawila_existing_idps" and o.available_hour >= scn.horizon for o in scn.observations):
         warnings.append(
             "The March Tawila caseload is retrospective scoring evidence, not April planner information. "
-            "No eligible report for this group means a zero forecast (missing information, not zero population)."
+            "Missing information is not zero population; any fallback planning prior is a hypothetical assumption, not an observation."
+        )
+    for group, config in scn.groups.items():
+        prior = config.get("planning_prior")
+        if prior is None:
+            continue
+        if not isinstance(prior, dict):
+            raise ValueError(f"{group}: planning prior must be an object")
+        value = prior.get("population")
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not isfinite(value) or value < 0):
+            raise ValueError(f"{group}: planning prior population must be finite and nonnegative")
+        if (prior.get("classification") != "hypothetical_planning_assumption"
+                or not isinstance(prior.get("rationale"), str) or not prior["rationale"].strip()):
+            raise ValueError(f"{group}: planning prior needs hypothetical classification and rationale")
+        warnings.append(
+            f"Hypothetical planning prior for {group}: {value:,.0f} people when no eligible report is available. "
+            "Not a verified historical observation; replaced, not added to, eligible reports."
         )
     for o in scn.observations:
         if o.value < 0:

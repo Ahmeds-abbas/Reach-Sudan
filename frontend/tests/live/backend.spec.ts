@@ -5,6 +5,30 @@ import { readFile } from 'node:fs/promises'
 
 const number = (value: number) => new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 }).format(value)
 
+test('68-hour plans consider the existing caseload through a labelled prior, not retrospective reports', async ({ page }) => {
+  test.setTimeout(120000)
+  await page.goto('/')
+  await expect(page.getByRole('status').first()).toContainText('Showing proportional')
+  await page.locator('#lab-delay').fill('68')
+  for (const policy of ['proportional', 'greedy', 'optimized'] as const) {
+    await page.locator('#lab-policy').selectOption(policy)
+    const response = page.waitForResponse((r) => r.url().endsWith('/api/simulate') && r.ok()
+      && r.request().postDataJSON()?.delay_hours === 68 && r.request().postDataJSON()?.policy === policy)
+    await page.getByRole('button', { name: 'Confirm Scenario', exact: true }).click()
+    const result = await (await response).json() as SimulationResponse
+    const existing = result.communities.find((c) => c.id === 'tawila_existing')!
+    expect(existing.allocated_units).toBeGreaterThan(0)
+    expect(existing.arrival_hour).toBe(policy === 'greedy' ? 84 : 72)
+    expect(result.remaining_stock_units).toBeGreaterThanOrEqual(2680000)
+    await expect(page.locator('.effective-parameters')).toContainText('Hypothetical planning prior')
+    await expect(page.locator('.effective-parameters')).toContainText('200,000')
+    const row = page.getByRole('row').filter({ hasText: existing.name })
+    await expect(row).toContainText(`+${existing.arrival_hour}h`)
+    await expect(row).toContainText(number(existing.allocated_units))
+    await expect(row).not.toContainText('Not scheduled')
+  }
+})
+
 test('real backend, verified geography, and delay-curve selection remain consistent', async ({ page }, testInfo) => {
   const runtimeErrors: string[] = []
   page.on('pageerror', (error) => runtimeErrors.push(error.message))
