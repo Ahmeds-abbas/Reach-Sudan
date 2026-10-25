@@ -254,6 +254,7 @@ These notes describe how the backend implements this contract today. Pydantic mo
 - `GET /api/health` is an alias of `/health`, so the health check also works under the `/api` base URL.
 - Also available: `GET /api/delay-curve`, `POST /api/montecarlo`, `GET /api/scenarios/{id}/provenance`, `GET /api/scenarios/{id}/forecasts`. See `backend/README.md`.
 - Provenance metadata: `publication_date` is an ISO date or an empty string when unverified; `available_to_planners_from_hour` is a number or `null` when publication timing is unknown. `availability_basis` is `publication_day_plus_one` or `unknown_publication_excluded`. Unknown publications never enter decision-time forecasts, including information-lead variants. This does not change simulation request fields or endpoints.
+- Planning priors are configured per group in scenario JSON, not a new request override. `effective_parameters.notes` labels the hypothetical prior and its scaled population; `diagnostics.forecast_information_at_first_decision` and forecast-vintage `group_information` distinguish `hypothetical_planning_prior`, `eligible_reports`, `unknown`, and `perfect_information_benchmark`. Prior entries have no observation IDs. Eligible reports replace the prior; no JSON request fields or endpoints are renamed.
 
 ### CORS
 
@@ -419,19 +420,19 @@ The four default interventions:
 | `more_food` | Food supply × 1.2 |
 | `more_transport` | Transport capacity × 1.2 |
 
-Response excerpt (24 h, baseline parameters, after the 25 October 2026 provenance correction):
+Response excerpt (24 h, baseline parameters, after the 25 October 2026 planning-prior fix; nested parameter objects abbreviated):
 ```json
 {
-  "baseline": {"total_unmet_person_days": 388248.5, "demand_coverage_pct": 87.41, "effective_parameters": {}, "diagnostics": {}},
+  "baseline": {"total_unmet_person_days": 482343.3, "demand_coverage_pct": 84.36, "effective_parameters": {}, "diagnostics": {}},
   "interventions": [
-    {"id": "faster_data", "label": "Displacement reports reach planners 12 hours sooner", "rank": 1, "status": "ok",
-     "total_unmet_person_days": 325359.6, "unmet_person_days_reduced": 62888.9, "improvement_pct": 16.2,
-     "weighted_unmet_person_days_reduced": 94333.3, "equivalent_people_fully_fed_for_horizon": 8984,
-     "demand_coverage_pct": 89.45, "parameter_change": {"information_lead_hours": {"from": 0, "to": 12}},
+    {"id": "earlier_delivery", "label": "Deliver aid 12 hours earlier", "rank": 1, "status": "ok",
+     "total_unmet_person_days": 449930.0, "unmet_person_days_reduced": 32413.3, "improvement_pct": 6.72,
+     "weighted_unmet_person_days_reduced": 43032.0, "equivalent_people_fully_fed_for_horizon": 4630,
+     "demand_coverage_pct": 85.41, "parameter_change": {"delay_hours": {"from": 24, "to": 12}},
      "effective_parameters": {}, "tradeoffs": ["..."]}
   ],
-  "most_effective": "faster_data",
-  "headline": "In this model, 'Displacement reports reach planners 12 hours sooner' avoids the most unmet need: 62,889 person-days (16.2%), equivalent to 8,984 people fed for all 7 days.",
+  "most_effective": "earlier_delivery",
+  "headline": "In this model, 'Deliver aid 12 hours earlier' avoids the most unmet need: 32,413 person-days (6.7%), equivalent to 4,630 people fed for all 7 days.",
   "note": "Ranks modelled effectiveness only ... not cost-effectiveness ... not verified real-world impact or lives saved."
 }
 ```

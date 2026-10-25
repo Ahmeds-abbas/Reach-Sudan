@@ -54,6 +54,11 @@ def solve_allocation_lp(
     T = H - t0 - 1  # consumption periods t0+1 .. H-1
     if T <= 0:
         return LPResult(plan, 0.0, 0, "empty horizon")
+    if not np.any(demand[:, t0 + 1 : H] > 0):
+        # Exact optimum of the existing objective: future unmet need is zero
+        # and every shipment has a positive cost. Avoid solver tolerance-level
+        # indifference producing unused shipments for genuinely empty forecasts.
+        return LPResult(plan, 0.0, 0, "zero future forecast demand")
 
     ys = [(i, s) for i in range(n) for s in range(t0, H) if mask[i, s]]
     ny = len(ys)

@@ -132,7 +132,7 @@ def main() -> int:
 
     out_csv = DATA_DIR / "processed" / f"{SCENARIO}_delay_results.csv"
     with out_csv.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
 
@@ -166,6 +166,8 @@ def write_report(scn, rows, sens, problems, seconds):
         "",
         "Historical provenance was corrected on 25 October 2026. These results supersede the backdated-baseline results; "
         "see [the final audit](historical-verification-final.md). Retrospective scoring population is not contemporaneous planner knowledge.",
+        "Current forecasts also include explicitly hypothetical configured planning priors; "
+        "see [the planning-prior review](planning-prior-review.md). This supersedes the audit's missing-information-as-zero fallback results.",
         "",
         *[f"- Information limitation: {warning}" for warning in scn.validation_warnings],
         "",

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Activity, ArrowDown, ArrowRight, Check, Clock3, ExternalLink, Info, LoaderCircle, ShieldCheck, Truck, Users } from 'lucide-react'
+import { Activity, ArrowDown, ArrowRight, Check, Clock3, ExternalLink, Info, LoaderCircle, Truck, Users } from 'lucide-react'
 import { CommunityMap } from './components/Map/CommunityMap'
 import { DelayControl } from './components/Controls/DelayControl'
 import { PolicyComparison } from './components/Charts/PolicyComparison'
@@ -27,13 +27,21 @@ function App() {
   const selectedId = communities.some((community) => community.id === selected) ? selected : communities[0]?.id ?? selected
 
   return <div className="app-shell">
-    <header className="app-header"><a href="#story" className="brand"><span className="sudan-flag" aria-label="Sudanese flag" role="img" /><span>The Cost of Waiting<small>A question of time. A matter of people.</small></span></a>
+    <header className="app-header"><a href="#home" className="brand"><span className="sudan-flag" aria-label="Sudanese flag" role="img" /><span>The Cost of Waiting<small>A question of time. A matter of people.</small></span></a>
       <nav aria-label="Dashboard navigation"><a href="#story">Our story</a><a href="#explore">Explore the model</a><a href="#comparison">The approaches</a></nav>
       <span className="mode-badge"><i />{isDemoMode ? 'DEMO MODEL' : 'LIVE MODEL'}</span></header>
     <main>
-      <section className="hero" id="story">
+      <section className="hero" id="home">
         <div className="hero-main"><span className="eyebrow intro-eyebrow">SUDAN, THROUGH THE LENS OF TIME <span>OXHACK 2026</span></span><h1>The Cost<br />of <em>Waiting</em><span className="hero-period">.</span></h1><h2>Every hour counts.<br className="mobile-break" /> So does every person.</h2><p className="hero-description">When families are displaced, getting help to the right place at the right time can make all the difference. We built this to explore how better decisions could reduce the cost of waiting.</p><a className="hero-link" href="#explore">Explore the cost of delay <span><ArrowDown size={18} /></span></a></div>
-        <aside className="personal-note"><span className="eyebrow">WHY WE BUILT THIS</span><span className="quote-mark" aria-hidden="true">“</span><p>We are two Sudanese students. Our experiences of displacement inspired us to explore a question that matters deeply to us: <em>when help is limited, how can we make the time we have count?</em></p><div className="note-signoff"><span className="hand-drawn-line" aria-hidden="true" /><span>A project rooted in Sudan.<br />An invitation to think differently.</span></div><div className="replay-badge"><ShieldCheck size={17} /><span>Historical replay<small>Simulated operational assumptions</small></span></div></aside>
+        <aside className="decision-overview" aria-labelledby="decision-overview-title">
+          <h2 id="decision-overview-title" className="eyebrow">FROM CRISIS TO DECISION</h2>
+          <ol>
+            <li><span className="overview-number" aria-hidden="true">01</span><div><h3>Understand</h3><p>Gemini interprets operational constraints from natural language.</p></div></li>
+            <li><span className="overview-number" aria-hidden="true">02</span><div><h3>Optimize</h3><p>A Python optimization engine evaluates aid allocation strategies.</p></div></li>
+            <li><span className="overview-number" aria-hidden="true">03</span><div><h3>Evaluate</h3><p>Compare interventions, response delays and uncertainty.</p></div></li>
+          </ol>
+          <p className="overview-footnote">Historical displacement data · Simulated logistics · Transparent assumptions</p>
+        </aside>
       </section>
       <div className="context-banner"><Info size={16} /><p>{isDemoMode ? 'Demo simulation' : 'Scenario replay'}<span> · Tawila displacement context, April 2025. {isDemoMode ? 'All populations, inventories, allocations and community positions are illustrative.' : 'Operational assumptions are supplied by the backend.'}</span></p><span className="context-tag">7-DAY HORIZON</span></div>
       <div className="chapter-heading" id="explore"><span className="chapter-number">01</span><div><span className="eyebrow">EXPLORE THE SCENARIO</span><h2>What changes when help comes later?</h2></div><p>One scenario. Four communities.<br />A limited supply, and a clock that keeps moving.</p></div>
@@ -66,7 +74,8 @@ function App() {
       <div className="bottom-grid"><ExplanationPanel explanation={dashboard.explanation} pending={pending || !!error || lab.draftChanged} explaining={dashboard.explaining} error={dashboard.explanationError} policy={policies[result?.policy ?? dashboard.policy]} onExplain={dashboard.explain} result={result} />
         <section className="panel assumptions-panel"><span className="eyebrow"><Users size={14} /> WHAT THE NUMBERS CAN’T TELL US</span><h2>A model is a starting point.</h2><p>{isDemoMode ? 'These four communities, populations and food stocks are illustrative. The demo accounts for hourly demand and deliveries, but not forecast uncertainty.' : 'These results depend on modelled populations, supply and delivery assumptions. Food quantities are person-day rations in a simulation, not verified inventory measurements.'} Local knowledge, safety and people’s own priorities belong in every real decision. This prototype is not operational guidance.</p><a href="https://www.unocha.org/sudan" target="_blank" rel="noreferrer">Read more about the humanitarian context <ExternalLink size={13} /></a></section></div>
       <BriefingAction lab={lab} />
-      <footer><div><span className="sudan-flag" aria-hidden="true" /><span className="footer-title">The Cost of Waiting<small>Made with purpose. Rooted in Sudan.</small></span></div><span>OxHack 2026<br />{isDemoMode ? 'Illustrative simulation · Not operational guidance' : 'Historical replay · Decision-support prototype'}</span><a href="#story">Back to the beginning ↑</a></footer>
+      <section className="our-story" id="story" aria-labelledby="our-story-title"><div><span className="eyebrow">OUR STORY</span><h2 id="our-story-title">Rooted in Sudan.</h2></div><p>We are two Sudanese students. Our experiences of displacement inspired us to explore a question that matters deeply to us: <em>when help is limited, how can we make the time we have count?</em></p></section>
+      <footer><div><span className="sudan-flag" aria-hidden="true" /><span className="footer-title">The Cost of Waiting<small>Made with purpose. Rooted in Sudan.</small></span></div><span>OxHack 2026<br />{isDemoMode ? 'Illustrative simulation · Not operational guidance' : 'Historical replay · Decision-support prototype'}</span><a href="#story">Our story</a><a href="#home">Back to the beginning ↑</a></footer>
     </main>
   </div>
 }

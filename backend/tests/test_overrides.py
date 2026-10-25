@@ -134,7 +134,8 @@ def test_effective_parameters_echoed(client):
     assert ep["food_supply_units"] == pytest.approx(0.8 * ep["baseline_food_supply_units"], rel=1e-6)
     assert ep["transport_capacity_units_per_day"] == pytest.approx(0.7 * ep["baseline_transport_capacity_units_per_day"], rel=1e-6)
     assert ep["delay_hours"] == 24 and ep["policy"] == "optimized"
-    assert len(ep["notes"]) == 3
+    assert len(ep["notes"]) == 4
+    assert any("Hypothetical planning prior" in note and "240,000" in note for note in ep["notes"])
 
 
 def test_custom_results_not_baseline_cache(client):

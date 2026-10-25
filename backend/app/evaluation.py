@@ -13,9 +13,9 @@ import numpy as np
 from .allocation import OptimizedPolicy
 from .baselines import GreedyUrgencyPolicy, ProportionalPolicy
 from .data_loader import Scenario
-from .forecasting import DECISION_TIME, PERFECT, forecast_population
+from .forecasting import DECISION_TIME, PERFECT, forecast_information, forecast_population
 from .scenario_params import BASELINE, BASELINE_KEY, Params, effective_parameters, variant
-from .simulation import SimulationResult, roll_inventory, simulate
+from .simulation import SimulationResult, dispatch_mask, roll_inventory, simulate
 
 MAX_DELAY_HOURS = 72
 SNAPSHOT_HOUR = 72  # community status / inventory / population are reported at this hour (contract convention)
@@ -171,6 +171,9 @@ def diagnostics(scn: Scenario, res: SimulationResult) -> dict:
     depot_empty = res.depot_stock[after] < 1.0
     fc = forecast_population(scn, d, res.mode).sum(axis=0)
     real = res.population.sum(axis=0)
+    deliverable = dispatch_mask(scn, d).any(axis=0)
+    feasible_capacity = float(scn.capacity[deliverable].sum())
+    depot_supply = float(scn.depot_initial_stock + scn.depot_inflow.sum())
     return {
         "dispatch_hours_available": int(scn.horizon - d),
         "capacity_binding_share_pct": round(100.0 * float(cap_bound.mean()) if cap_bound.size else 0.0, 1),
@@ -186,6 +189,11 @@ def diagnostics(scn: Scenario, res: SimulationResult) -> dict:
         "realised_population_at_first_decision": round(float(real[min(d, scn.horizon - 1)]), 0),
         "first_decision_forecast_population_at_horizon_end": round(float(fc[-1]), 0),
         "realised_population_at_horizon_end": round(float(real[-1]), 0),
+        "forecast_information_at_first_decision": forecast_information(scn, d, res.mode),
+        "deliverable_dispatch_hours": int(deliverable.sum()),
+        "dispatch_capacity_before_arrival_deadlines_units": round(feasible_capacity, 1),
+        "unused_deliverable_dispatch_capacity_units": round(max(0.0, feasible_capacity - res.dispatch.sum()), 1),
+        "depot_stock_lower_bound_from_capacity_units": round(max(0.0, depot_supply - feasible_capacity), 1),
     }
 
 

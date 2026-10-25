@@ -1,5 +1,7 @@
 # Final historical evidence verification — The Cost of Waiting
 
+**Audit snapshot notice:** this report records the provenance-audit state before the planning-prior fix. Its source dates and verification findings remain valid. The zero-forecast fallback, numerical results and test counts below describe that earlier state; current behaviour and figures are in [planning-prior-review.md](planning-prior-review.md). The new hypothetical prior does not make the retrospective March report available in April.
+
 Audit date: **25 October 2026**. Branch: **frontend**. Scope: source provenance, information dates, loader/forecast boundaries, model labels, derived outputs and regression coverage. No deployment, merge or commit performed.
 
 ## Decision summary

@@ -89,7 +89,7 @@ def test_retrospective_and_undated_reports_never_enter_april_forecasts(lead):
         assert "dtm_2025_07_09" not in ids
         assert "dtm_sr_2025_04_27" not in ids
     for t in (0, 36, 48, 72, 167):
-        assert not forecast_population(scn, t)[0].any()  # no report, NOT no people
+        np.testing.assert_array_equal(forecast_population(scn, t)[0], 200000)
         assert scn.population[0, t] == 238084
     assert {v["available_from_hour"] for v in forecast_vintages(get_scenario(SID))} == {0, 48, 72}
 
@@ -124,7 +124,14 @@ def test_update_008_publication_correction_has_no_april_result_effect(policy, de
     ("optimized", [371751.3, 388248.5, 499498.3, 987851.8]),
 ])
 def test_corrected_information_timing_regression(policy, expected):
-    assert [run(SID, policy, d).total_unmet for d in (0, 24, 48, 72)] == pytest.approx(expected, abs=0.051)
+    # Historical audit fixture: explicitly disable the NEW hypothetical prior
+    # to preserve the before-fix comparison, not as the operational default.
+    scn = get_scenario(SID)
+    old = dataclasses.replace(scn, groups={
+        group: {k: v for k, v in config.items() if k != "planning_prior"}
+        for group, config in scn.groups.items()
+    }, forecast_cache={})
+    assert [simulate(old, POLICIES[policy](), d, "decision_time").total_unmet for d in (0, 24, 48, 72)] == pytest.approx(expected, abs=0.051)
 
 
 @pytest.mark.parametrize("policy,expected", [
@@ -178,7 +185,9 @@ def test_unknown_publication_serializes_as_null_and_briefing_keeps_provenance():
 def test_explanation_preserves_missing_information_limitation():
     grounding = build_grounding(SID, 24, "optimized")
     assert any("retrospective" in note for note in grounding["provenance_notes"])
-    assert "missing information, not zero population" in deterministic_explanation(grounding)
+    explanation = deterministic_explanation(grounding)
+    assert "Missing information is not zero population" in explanation
+    assert "Hypothetical planning prior" in explanation
 
 
 def test_processed_result_fixture_matches_all_current_runs():

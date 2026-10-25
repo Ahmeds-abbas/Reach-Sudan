@@ -1,0 +1,578 @@
+{
+  "scenario_id": "tawila_2025",
+  "horizon_hours": 168,
+  "classification": "SIMULATED planning-prior sensitivity review, not historical observations",
+  "baseline_prior_population": 200000,
+  "before_description": "No configured prior: missing reports produced numerical zero forecasts. Retrospective reports excluded in both cases.",
+  "cases": [
+    {
+      "delay_hours": 0,
+      "policy": "proportional",
+      "before": {
+        "first_delivery_hour": null,
+        "allocated_rations": 0,
+        "existing_unmet_person_days": 1190420,
+        "total_unmet_person_days": 1399234.1,
+        "weighted_unmet_person_days": 1503641.2,
+        "remaining_depot_stock": 3208557.1
+      },
+      "after": {
+        "first_delivery_hour": 8,
+        "allocated_rations": 1184072.7,
+        "existing_unmet_person_days": 6347.3,
+        "total_unmet_person_days": 314603.1,
+        "weighted_unmet_person_days": 468731,
+        "remaining_depot_stock": 2173089.1
+      }
+    },
+    {
+      "delay_hours": 0,
+      "policy": "greedy",
+      "before": {
+        "first_delivery_hour": null,
+        "allocated_rations": 0,
+        "existing_unmet_person_days": 1190420,
+        "total_unmet_person_days": 1419814.3,
+        "weighted_unmet_person_days": 1534511.4,
+        "remaining_depot_stock": 3223907.6
+      },
+      "after": {
+        "first_delivery_hour": 8,
+        "allocated_rations": 1184072.7,
+        "existing_unmet_person_days": 6347.3,
+        "total_unmet_person_days": 235741.6,
+        "weighted_unmet_person_days": 350438.8,
+        "remaining_depot_stock": 2121964.4
+      }
+    },
+    {
+      "delay_hours": 0,
+      "policy": "optimized",
+      "before": {
+        "first_delivery_hour": 4,
+        "allocated_rations": 2101422,
+        "existing_unmet_person_days": 0,
+        "total_unmet_person_days": 371751.3,
+        "weighted_unmet_person_days": 557627,
+        "remaining_depot_stock": 1373874.5
+      },
+      "after": {
+        "first_delivery_hour": 12,
+        "allocated_rations": 1035680.4,
+        "existing_unmet_person_days": 154739.6,
+        "total_unmet_person_days": 349472.3,
+        "weighted_unmet_person_days": 446838.7,
+        "remaining_depot_stock": 1343333.3
+      }
+    },
+    {
+      "delay_hours": 24,
+      "policy": "proportional",
+      "before": {
+        "first_delivery_hour": null,
+        "allocated_rations": 0,
+        "existing_unmet_person_days": 1190420,
+        "total_unmet_person_days": 1497019.9,
+        "weighted_unmet_person_days": 1650319.9,
+        "remaining_depot_stock": 3306342.9
+      },
+      "after": {
+        "first_delivery_hour": 28,
+        "allocated_rations": 1184072.7,
+        "existing_unmet_person_days": 6347.3,
+        "total_unmet_person_days": 485092,
+        "weighted_unmet_person_days": 724464.4,
+        "remaining_depot_stock": 2343578.1
+      }
+    },
+    {
+      "delay_hours": 24,
+      "policy": "greedy",
+      "before": {
+        "first_delivery_hour": null,
+        "allocated_rations": 0,
+        "existing_unmet_person_days": 1190420,
+        "total_unmet_person_days": 1516731.9,
+        "weighted_unmet_person_days": 1679887.8,
+        "remaining_depot_stock": 3320825.2
+      },
+      "after": {
+        "first_delivery_hour": 29,
+        "allocated_rations": 1184072.7,
+        "existing_unmet_person_days": 6347.3,
+        "total_unmet_person_days": 336589.6,
+        "weighted_unmet_person_days": 501710.7,
+        "remaining_depot_stock": 2230807.6
+      }
+    },
+    {
+      "delay_hours": 24,
+      "policy": "optimized",
+      "before": {
+        "first_delivery_hour": 28,
+        "allocated_rations": 1637919.1,
+        "existing_unmet_person_days": 0,
+        "total_unmet_person_days": 388248.5,
+        "weighted_unmet_person_days": 582372.7,
+        "remaining_depot_stock": 1853874.5
+      },
+      "after": {
+        "first_delivery_hour": 36,
+        "allocated_rations": 1007077.7,
+        "existing_unmet_person_days": 183342.3,
+        "total_unmet_person_days": 482343.3,
+        "weighted_unmet_person_days": 631843.8,
+        "remaining_depot_stock": 1823333.3
+      }
+    },
+    {
+      "delay_hours": 68,
+      "policy": "proportional",
+      "before": {
+        "first_delivery_hour": null,
+        "allocated_rations": 0,
+        "existing_unmet_person_days": 1190420,
+        "total_unmet_person_days": 1766801.8,
+        "weighted_unmet_person_days": 2054992.6,
+        "remaining_depot_stock": 3583228
+      },
+      "after": {
+        "first_delivery_hour": 72,
+        "allocated_rations": 924466,
+        "existing_unmet_person_days": 265954,
+        "total_unmet_person_days": 963161.9,
+        "weighted_unmet_person_days": 1311765.8,
+        "remaining_depot_stock": 2900958
+      }
+    },
+    {
+      "delay_hours": 68,
+      "policy": "greedy",
+      "before": {
+        "first_delivery_hour": null,
+        "allocated_rations": 0,
+        "existing_unmet_person_days": 1190420,
+        "total_unmet_person_days": 1805955,
+        "weighted_unmet_person_days": 2113722.6,
+        "remaining_depot_stock": 3616483.7
+      },
+      "after": {
+        "first_delivery_hour": 84,
+        "allocated_rations": 782062.2,
+        "existing_unmet_person_days": 408357.8,
+        "total_unmet_person_days": 1036692.3,
+        "weighted_unmet_person_days": 1350859.6,
+        "remaining_depot_stock": 2939710.4
+      }
+    },
+    {
+      "delay_hours": 68,
+      "policy": "optimized",
+      "before": {
+        "first_delivery_hour": 72,
+        "allocated_rations": 938915.5,
+        "existing_unmet_person_days": 315960,
+        "total_unmet_person_days": 885204.8,
+        "weighted_unmet_person_days": 1169827.2,
+        "remaining_depot_stock": 2733874.5
+      },
+      "after": {
+        "first_delivery_hour": 72,
+        "allocated_rations": 746358.1,
+        "existing_unmet_person_days": 444061.9,
+        "total_unmet_person_days": 1013306.7,
+        "weighted_unmet_person_days": 1297929.1,
+        "remaining_depot_stock": 2716537.1
+      }
+    },
+    {
+      "delay_hours": 72,
+      "policy": "proportional",
+      "before": {
+        "first_delivery_hour": null,
+        "allocated_rations": 0,
+        "existing_unmet_person_days": 1190420,
+        "total_unmet_person_days": 1809921.4,
+        "weighted_unmet_person_days": 2119672.1,
+        "remaining_depot_stock": 3627603.8
+      },
+      "after": {
+        "first_delivery_hour": 76,
+        "allocated_rations": 888445.3,
+        "existing_unmet_person_days": 301974.7,
+        "total_unmet_person_days": 1039063.4,
+        "weighted_unmet_person_days": 1407607.8,
+        "remaining_depot_stock": 2980958
+      }
+    },
+    {
+      "delay_hours": 72,
+      "policy": "greedy",
+      "before": {
+        "first_delivery_hour": null,
+        "allocated_rations": 0,
+        "existing_unmet_person_days": 1190420,
+        "total_unmet_person_days": 1833032.6,
+        "weighted_unmet_person_days": 2154338.9,
+        "remaining_depot_stock": 3644816.8
+      },
+      "after": {
+        "first_delivery_hour": 84,
+        "allocated_rations": 791982.4,
+        "existing_unmet_person_days": 398437.6,
+        "total_unmet_person_days": 1104255.6,
+        "weighted_unmet_person_days": 1457164.5,
+        "remaining_depot_stock": 2997053.8
+      }
+    },
+    {
+      "delay_hours": 72,
+      "policy": "optimized",
+      "before": {
+        "first_delivery_hour": 78,
+        "allocated_rations": 895624.7,
+        "existing_unmet_person_days": 381897.7,
+        "total_unmet_person_days": 987851.8,
+        "weighted_unmet_person_days": 1290828.9,
+        "remaining_depot_stock": 2813874.5
+      },
+      "after": {
+        "first_delivery_hour": 78,
+        "allocated_rations": 723803.8,
+        "existing_unmet_person_days": 466616.2,
+        "total_unmet_person_days": 1072570.3,
+        "weighted_unmet_person_days": 1375547.4,
+        "remaining_depot_stock": 2786666.7
+      }
+    }
+  ],
+  "sensitivity": [
+    {
+      "prior_population": 100000,
+      "delay_hours": 24,
+      "policy": "proportional",
+      "first_delivery_hour": 30,
+      "allocated_rations": 1154272.5,
+      "existing_unmet_person_days": 36147.5,
+      "total_unmet_person_days": 369467.6,
+      "weighted_unmet_person_days": 536127.6,
+      "remaining_depot_stock": 2229270.6
+    },
+    {
+      "prior_population": 100000,
+      "delay_hours": 24,
+      "policy": "greedy",
+      "first_delivery_hour": 30,
+      "allocated_rations": 1161058.7,
+      "existing_unmet_person_days": 29361.3,
+      "total_unmet_person_days": 355673.2,
+      "weighted_unmet_person_days": 518829.2,
+      "remaining_depot_stock": 2253072.9
+    },
+    {
+      "prior_population": 100000,
+      "delay_hours": 24,
+      "policy": "optimized",
+      "first_delivery_hour": 36,
+      "allocated_rations": 575421.1,
+      "existing_unmet_person_days": 614998.9,
+      "total_unmet_person_days": 912051.1,
+      "weighted_unmet_person_days": 1060577.3,
+      "remaining_depot_stock": 1831666.7
+    },
+    {
+      "prior_population": 100000,
+      "delay_hours": 68,
+      "policy": "proportional",
+      "first_delivery_hour": 72,
+      "allocated_rations": 732941.9,
+      "existing_unmet_person_days": 457478.1,
+      "total_unmet_person_days": 1063840.1,
+      "weighted_unmet_person_days": 1367021.1,
+      "remaining_depot_stock": 2932790.6
+    },
+    {
+      "prior_population": 100000,
+      "delay_hours": 68,
+      "policy": "greedy",
+      "first_delivery_hour": 84,
+      "allocated_rations": 740644.9,
+      "existing_unmet_person_days": 449775.1,
+      "total_unmet_person_days": 1065310.1,
+      "weighted_unmet_person_days": 1373077.7,
+      "remaining_depot_stock": 2954345.7
+    },
+    {
+      "prior_population": 100000,
+      "delay_hours": 68,
+      "policy": "optimized",
+      "first_delivery_hour": 72,
+      "allocated_rations": 403982.8,
+      "existing_unmet_person_days": 786437.2,
+      "total_unmet_person_days": 1355682,
+      "weighted_unmet_person_days": 1640304.4,
+      "remaining_depot_stock": 2711666.7
+    },
+    {
+      "prior_population": 200000,
+      "delay_hours": 24,
+      "policy": "proportional",
+      "first_delivery_hour": 28,
+      "allocated_rations": 1184072.7,
+      "existing_unmet_person_days": 6347.3,
+      "total_unmet_person_days": 485092,
+      "weighted_unmet_person_days": 724464.4,
+      "remaining_depot_stock": 2343578.1
+    },
+    {
+      "prior_population": 200000,
+      "delay_hours": 24,
+      "policy": "greedy",
+      "first_delivery_hour": 29,
+      "allocated_rations": 1184072.7,
+      "existing_unmet_person_days": 6347.3,
+      "total_unmet_person_days": 336589.6,
+      "weighted_unmet_person_days": 501710.7,
+      "remaining_depot_stock": 2230807.6
+    },
+    {
+      "prior_population": 200000,
+      "delay_hours": 24,
+      "policy": "optimized",
+      "first_delivery_hour": 36,
+      "allocated_rations": 1007077.7,
+      "existing_unmet_person_days": 183342.3,
+      "total_unmet_person_days": 482343.3,
+      "weighted_unmet_person_days": 631843.8,
+      "remaining_depot_stock": 1823333.3
+    },
+    {
+      "prior_population": 200000,
+      "delay_hours": 68,
+      "policy": "proportional",
+      "first_delivery_hour": 72,
+      "allocated_rations": 924466,
+      "existing_unmet_person_days": 265954,
+      "total_unmet_person_days": 963161.9,
+      "weighted_unmet_person_days": 1311765.8,
+      "remaining_depot_stock": 2900958
+    },
+    {
+      "prior_population": 200000,
+      "delay_hours": 68,
+      "policy": "greedy",
+      "first_delivery_hour": 84,
+      "allocated_rations": 782062.2,
+      "existing_unmet_person_days": 408357.8,
+      "total_unmet_person_days": 1036692.3,
+      "weighted_unmet_person_days": 1350859.6,
+      "remaining_depot_stock": 2939710.4
+    },
+    {
+      "prior_population": 200000,
+      "delay_hours": 68,
+      "policy": "optimized",
+      "first_delivery_hour": 72,
+      "allocated_rations": 746358.1,
+      "existing_unmet_person_days": 444061.9,
+      "total_unmet_person_days": 1013306.7,
+      "weighted_unmet_person_days": 1297929.1,
+      "remaining_depot_stock": 2716537.1
+    },
+    {
+      "prior_population": 300000,
+      "delay_hours": 24,
+      "policy": "proportional",
+      "first_delivery_hour": 28,
+      "allocated_rations": 1316831.8,
+      "existing_unmet_person_days": 0,
+      "total_unmet_person_days": 551873.1,
+      "weighted_unmet_person_days": 827809.6,
+      "remaining_depot_stock": 2291936
+    },
+    {
+      "prior_population": 300000,
+      "delay_hours": 24,
+      "policy": "greedy",
+      "first_delivery_hour": 29,
+      "allocated_rations": 1249756.2,
+      "existing_unmet_person_days": 0,
+      "total_unmet_person_days": 340686.4,
+      "weighted_unmet_person_days": 511029.6,
+      "remaining_depot_stock": 2190252.3
+    },
+    {
+      "prior_population": 300000,
+      "delay_hours": 24,
+      "policy": "optimized",
+      "first_delivery_hour": 30,
+      "allocated_rations": 1249756.2,
+      "existing_unmet_person_days": 0,
+      "total_unmet_person_days": 302532.9,
+      "weighted_unmet_person_days": 453799.3,
+      "remaining_depot_stock": 1815000
+    },
+    {
+      "prior_population": 300000,
+      "delay_hours": 68,
+      "policy": "proportional",
+      "first_delivery_hour": 72,
+      "allocated_rations": 993613.3,
+      "existing_unmet_person_days": 238084,
+      "total_unmet_person_days": 1000291.2,
+      "weighted_unmet_person_days": 1381394.8,
+      "remaining_depot_stock": 2920000
+    },
+    {
+      "prior_population": 300000,
+      "delay_hours": 68,
+      "policy": "greedy",
+      "first_delivery_hour": 84,
+      "allocated_rations": 827107.1,
+      "existing_unmet_person_days": 402010.4,
+      "total_unmet_person_days": 1030345,
+      "weighted_unmet_person_days": 1344512.3,
+      "remaining_depot_stock": 2901202.1
+    },
+    {
+      "prior_population": 300000,
+      "delay_hours": 68,
+      "policy": "optimized",
+      "first_delivery_hour": 72,
+      "allocated_rations": 933037.3,
+      "existing_unmet_person_days": 316718.8,
+      "total_unmet_person_days": 885963.7,
+      "weighted_unmet_person_days": 1170586.1,
+      "remaining_depot_stock": 2695000
+    }
+  ],
+  "proportional_68h_capacity_review": {
+    "diagnostics": {
+      "dispatch_hours_available": 100,
+      "capacity_binding_share_pct": 84,
+      "depot_empty_share_pct": 0,
+      "total_dispatched_units": 1699042,
+      "total_delivered_units": 1699042,
+      "depot_stock_end_units": 2900958,
+      "inventory_end_units": 53749.5,
+      "total_supply_available_units": 5076168,
+      "forecast_population_at_first_decision": 422522,
+      "realised_population_at_first_decision": 435334,
+      "first_decision_forecast_population_at_horizon_end": 460824,
+      "realised_population_at_horizon_end": 485810,
+      "forecast_information_at_first_decision": {
+        "tawila_new_arrivals": {
+          "basis": "eligible_reports",
+          "observation_ids": [
+            "onset_2025_04_11",
+            "msf_2025_04_13",
+            "dtm_007_2025_04_17"
+          ],
+          "value_types": [
+            "derived_point_estimate",
+            "event_onset_assumption",
+            "lower_bound"
+          ]
+        },
+        "tawila_existing_idps": {
+          "basis": "hypothetical_planning_prior",
+          "observation_ids": [],
+          "population": 200000,
+          "rationale": "Round illustrative existing-caseload planning assumption, NOT a verified April observation or a reuse of the retrospective March count. Held constant only while no eligible report exists. Sensitivity cases: 100000 and 300000 people; not calibrated to optimise replay outcomes.",
+          "classification": "hypothetical_planning_assumption"
+        }
+      },
+      "deliverable_dispatch_hours": 96,
+      "dispatch_capacity_before_arrival_deadlines_units": 1920000,
+      "unused_deliverable_dispatch_capacity_units": 220958,
+      "depot_stock_lower_bound_from_capacity_units": 2680000
+    },
+    "minimum_depot_after_delay": 2720000,
+    "trace": [
+      {
+        "hour": 152,
+        "dispatch": 1586.833333333343,
+        "eligible_forecast_window_need": 1586.833333333343,
+        "available_budget": 20000,
+        "unused": 18413.166666666657
+      },
+      {
+        "hour": 153,
+        "dispatch": 1586.833333333343,
+        "eligible_forecast_window_need": 1586.833333333343,
+        "available_budget": 20000,
+        "unused": 18413.166666666657
+      },
+      {
+        "hour": 154,
+        "dispatch": 1586.833333333343,
+        "eligible_forecast_window_need": 1586.833333333343,
+        "available_budget": 20000,
+        "unused": 18413.166666666657
+      },
+      {
+        "hour": 155,
+        "dispatch": 1586.833333333343,
+        "eligible_forecast_window_need": 1586.833333333343,
+        "available_budget": 20000,
+        "unused": 18413.166666666657
+      },
+      {
+        "hour": 156,
+        "dispatch": 1586.833333333343,
+        "eligible_forecast_window_need": 1586.833333333343,
+        "available_budget": 20000,
+        "unused": 18413.166666666657
+      },
+      {
+        "hour": 157,
+        "dispatch": 1586.833333333343,
+        "eligible_forecast_window_need": 1586.833333333343,
+        "available_budget": 20000,
+        "unused": 18413.166666666657
+      },
+      {
+        "hour": 158,
+        "dispatch": 1586.8333333333358,
+        "eligible_forecast_window_need": 1586.8333333333358,
+        "available_budget": 20000,
+        "unused": 18413.166666666664
+      },
+      {
+        "hour": 159,
+        "dispatch": 1586.8333333333285,
+        "eligible_forecast_window_need": 1586.8333333333285,
+        "available_budget": 20000,
+        "unused": 18413.16666666667
+      },
+      {
+        "hour": 160,
+        "dispatch": 1586.8333333333285,
+        "eligible_forecast_window_need": 1586.8333333333285,
+        "available_budget": 20000,
+        "unused": 18413.16666666667
+      },
+      {
+        "hour": 161,
+        "dispatch": 1586.8333333333285,
+        "eligible_forecast_window_need": 1586.8333333333285,
+        "available_budget": 20000,
+        "unused": 18413.16666666667
+      },
+      {
+        "hour": 162,
+        "dispatch": 1586.8333333333321,
+        "eligible_forecast_window_need": 1586.8333333333321,
+        "available_budget": 20000,
+        "unused": 18413.166666666668
+      },
+      {
+        "hour": 163,
+        "dispatch": 1586.8333333333303,
+        "eligible_forecast_window_need": 1586.8333333333303,
+        "available_budget": 20000,
+        "unused": 18413.16666666667
+      }
+    ]
+  }
+}
