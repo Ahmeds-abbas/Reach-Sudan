@@ -1,47 +1,82 @@
 {
-  "_note": "Source registry for data/raw/tawila_2025_observations.csv. The build environment could not open the primary documents (egress blocked). Figures were cross-checked against independent web-search excerpts on 2026-10-24; see verification_status, checked_against and check_notes in the CSV. 'corroborated_secondary' means the same figure and date appear in at least two independent secondary excerpts, or in an excerpt of the primary page; it does NOT mean a person has opened the primary PDF.",
+  "_note": "Audited 2026-10-25. Verification is claim-specific: directly opened MSF webpages and ACAPS PDF; IOM figures/publication dates corroborated through indexed IOM webpages only (direct IOM access returned 403). A secondary document quoting IOM is not direct verification of an IOM PDF. Null publication dates mean unknown, not observation dates or plan-period start dates. See docs/historical-verification-final.md and observation-level notes.",
   "sources": {
     "ohchr_zamzam_2025": {
       "publisher": "OHCHR",
       "title": "RSF offensive on Zamzam IDP camp, El Fasher (11-13 April 2025)",
-      "url": "https://www.ohchr.org/sites/default/files/documents/countries/sudan/ohchr-sudan-rapid-support-forces-zamzam-idp-camp-north-darfur-3-days-safe-refuge-offensive-april-terror-1-en.pdf"
+      "url": "https://www.ohchr.org/sites/default/files/documents/countries/sudan/ohchr-sudan-rapid-support-forces-zamzam-idp-camp-north-darfur-3-days-safe-refuge-offensive-april-terror-1-en.pdf",
+      "publication_date": null,
+      "verification_level": "inaccessible_primary_document",
+      "note": "Direct PDF access returned 403 on 2026-10-25. Event period is not a publication date. Onset date is now sourced to MSF's accessible 15 April article; the zero anchor is simulated."
     },
     "iom_dtm_ffa_007": {
       "publisher": "IOM Displacement Tracking Matrix",
       "title": "DTM Sudan Focused Flash Alert: Al Fasher (Zamzam IDP Camp), North Darfur (Update 007)",
-      "url": "https://dtm.iom.int/reports/dtm-sudan-focused-flash-alert-al-fasher-zamzam-idp-camp-north-darfur-update-007"
+      "url": "https://dtm.iom.int/reports/dtm-sudan-focused-flash-alert-al-fasher-zamzam-idp-camp-north-darfur-update-007",
+      "publication_date": "2025-04-17",
+      "verification_level": "corroborated_primary_index",
+      "publication_evidence_url": "https://dtm.iom.int/sudan?field_summary_value=&page=2&sort_by=field_published_date_value&sort_order=DESC&title=",
+      "note": "Indexed IOM report text gives 36,187 Tawila households; indexed listing gives 17 April publication. Direct page returned 403; original PDF not opened. 180,935 people is a model-derived x5 estimate, not an independently measured individual count."
     },
     "acaps_zamzam_2025": {
       "publisher": "ACAPS (citing IOM DTM)",
       "title": "Sudan: Displacement from Zamzam Camp (29 April 2025)",
-      "url": "https://www.acaps.org/fileadmin/Data_Product/Main_media/2025029_ACAPS_Sudan_Attack_on_Zamzam_camp_.pdf"
+      "url": "https://www.acaps.org/fileadmin/Data_Product/Main_media/2025029_ACAPS_Sudan_Attack_on_Zamzam_camp_.pdf",
+      "publication_date": "2025-04-29",
+      "verification_level": "verified_secondary_document",
+      "note": "PDF opened directly on 2026-10-25: page 1 attributes 303,300 in Tawila as of 27 April to IOM. This verifies what ACAPS reports, not the original IOM PDF."
     },
     "ocha_flash_3": {
       "publisher": "OCHA",
       "title": "Sudan: Displacement from Zamzam camp, North Darfur State - Flash Update No. 3 (As of 2 May 2025)",
-      "url": "https://www.unocha.org/publications/report/sudan/sudan-displacement-zamzam-camp-north-darfur-state-flash-update-no-3-2-may-2025"
+      "url": "https://www.unocha.org/publications/report/sudan/sudan-displacement-zamzam-camp-north-darfur-state-flash-update-no-3-2-may-2025",
+      "publication_date": "2025-05-02",
+      "verification_level": "corroborated_secondary",
+      "note": "Context only. Direct OCHA document not verified in this audit; prior excerpts report approximately 406,300 displaced from Zamzam across destinations, not 406,300 in Tawila."
     },
     "ocha_tawila_orp_2025": {
       "publisher": "OCHA (citing IOM DTM 9 July 2025)",
       "title": "Sudan: Tawila Operational Response Plan (ORP), August - October 2025",
-      "url": "https://www.unocha.org/publications/report/sudan/sudan-tawila-operational-response-plan-orp-august-october-2025"
+      "url": "https://www.unocha.org/publications/report/sudan/sudan-tawila-operational-response-plan-orp-august-october-2025",
+      "publication_date": null,
+      "verification_level": "corroborated_secondary",
+      "corroborating_url": "https://www.unfpa.org/sites/default/files/resource-pdf/UNFPA%20Sudan%20SitRep%20%28July%202025%29%20-%20FA.pdf",
+      "note": "Direct OCHA access returned 403. August-October is the plan period, NOT a verified publication date. Indexed UNFPA July situation report repeats approximately 327,000 arrivals and cites ORP; the 9 July reference date remains attributed to prior OCHA excerpts. Excluded from planning until publication is established."
     },
     "iom_dtm_tawila_snapshot": {
       "publisher": "IOM Displacement Tracking Matrix",
       "title": "Displacement and Humanitarian Needs Snapshot: Tawila, North Darfur",
-      "url": "https://dtm.iom.int/sites/g/files/tmzbdl1461/files/reports/DTM%20Sudan%20Displacement%20and%20Humanitarian%20Needs%20Snapshot-%20Tawila.pdf"
+      "url": "https://dtm.iom.int/sites/g/files/tmzbdl1461/files/reports/DTM%20Sudan%20Displacement%20and%20Humanitarian%20Needs%20Snapshot-%20Tawila.pdf",
+      "publication_date": "2025-10-29",
+      "verification_level": "corroborated_primary_index",
+      "report_page_url": "https://dtm.iom.int/reports/sudan-displacement-and-humanitarian-needs-snapshot-tawila",
+      "publication_evidence_url": "https://dtm.iom.int/regions/middle-east-and-north-africa?page=12",
+      "note": "Indexed IOM report page gives March 238,084 and September 652,079; indexed listing dates publication 29 October 2025. Direct report page and PDF returned 403. September is the reporting period, not publication. No verified evidence supports making this exact March stock available to April planners."
     },
     "iom_dtm_mobility_20": {
       "publisher": "IOM Displacement Tracking Matrix",
       "title": "Sudan Mobility Update (20), 25 August 2025",
       "url": "https://dtm.iom.int/sites/g/files/tmzbdl1461/files/reports/DTM%20Sudan%20Mobility%20Update%2020.pdf",
-      "used_for": "Revision magnitude: 498,955 vs revised 436,685 IDPs displaced from Zamzam -> log ratio 0.133, used as Monte Carlo population sigma."
+      "publication_date": "2025-08-25",
+      "verification_level": "inaccessible_primary_document",
+      "used_for": "Legacy contextual reference only. PDF remains inaccessible; do not claim this PDF was directly verified or is the verified origin of the Monte Carlo figures. See iom_dtm_ffa_009 instead."
+    },
+    "iom_dtm_ffa_009": {
+      "publisher": "IOM Displacement Tracking Matrix",
+      "title": "DTM Sudan Focused Flash Alert: Al Fasher, North Darfur (Update 009)",
+      "url": "https://dtm.iom.int/reports/dtm-sudan-focused-flash-alert-al-fasher-north-darfur-update-009",
+      "publication_date": "2025-07-06",
+      "verification_level": "corroborated_primary_index",
+      "note": "Indexed IOM webpage gives 498,955 displaced in April-May and 436,685 recorded within Sudan as of 29 June, with the decrease primarily reflecting cross-border movement. Not a pure measurement-error revision. July publication corroborated by the IPC July 2025 reference list; original PDF not directly opened.",
+      "used_for": "Ex-post sensitivity proxy sigma 0.133, approximately abs(ln(498955/436685)); an assumed distribution, never an April planning observation."
     },
     "ccaps_tawila_location": {
       "publisher": "CCAPS Armed Conflict Location (UT Austin)",
       "title": "Tawila locality point coordinate",
       "url": "https://strauss.tacc.utexas.edu/ccaps/armedConflictLocation/show/5876279",
-      "used_for": "Approximate Tawila coordinate 13.51573 N, 24.86526 E"
+      "publication_date": null,
+      "verification_level": "unverified_location_reference",
+      "used_for": "Retained approximate Tawila locality point 13.51573 N, 24.86526 E. Page inaccessible in this audit; not a verified site coordinate or boundary. All hypothetical reception-site coordinates remain null."
     },
     "msf_tawila_voicenote_2025": {
       "publisher": "Medecins Sans Frontieres (voice note, Marion Ramstein), also cited by Refugees International",
@@ -50,7 +85,9 @@
       "alt_urls": [
         "https://www.refugeesinternational.org/advocacy-letters/joint-statement-genocide-returns-to-darfur/"
       ],
-      "note": "Exact publication of the 10,000 figure not confirmed; the linked MSF article is dated 15 April 2025."
+      "publication_date": "2025-04-15",
+      "verification_level": "verified_primary_webpage",
+      "note": "MSF article directly opened 2026-10-25: dated 15 April; more than 10,000 observed arriving 12-13 April from Zamzam and nearby areas. Also supports offensive onset 11 April, not the model's zero count. Developing-story page: no archived original version verified."
     },
     "msf_press_2025_04_18": {
       "publisher": "Medecins Sans Frontieres",
@@ -58,12 +95,20 @@
       "url": "https://www.msf.org/desperate-situation-people-fleeing-zamzam-camp-sudan",
       "alt_urls": [
         "https://www.msf.or.ke/news-and-resources/press-release/desperate-situation-zamzam-displaced-people-msf-urges-lift-siege-0"
-      ]
+      ],
+      "publication_date": "2025-04-18",
+      "verification_level": "verified_primary_webpage",
+      "note": "MSF press release directly opened 2026-10-25: dated 18 April; more than 25,000 observed arrivals 12-15 April. Includes nearby areas and is a lower bound, not a registration."
     },
     "iom_dtm_ffa_008": {
-      "publisher": "IOM Displacement Tracking Matrix (Focused Flash Alert Update 008, as of 27 April 2025), reported by OHCHR, OCHA and ACAPS",
-      "title": "Zamzam displacement as of 27 April 2025",
-      "url": "https://www.ohchr.org/sites/default/files/documents/countries/sudan/ohchr-sudan-rapid-support-forces-zamzam-idp-camp-north-darfur-3-days-safe-refuge-offensive-april-terror-1-en.pdf",
+      "publisher": "IOM Displacement Tracking Matrix; numerical claim verified in ACAPS (secondary)",
+      "title": "Focused Flash Alert Update 008: Zamzam displacement as of 27 April 2025",
+      "url": "https://dtm.iom.int/reports/dtm-sudan-focused-flash-alert-al-fasher-zamzam-idp-camp-north-darfur-update-008",
+      "publication_date": "2025-04-28",
+      "verification_level": "verified_secondary_document",
+      "publication_verification_level": "corroborated_primary_index",
+      "publication_evidence_url": "https://dtm.iom.int/sudan?field_summary_value=&page=2&sort_by=field_published_date_value&sort_order=DESC&title=",
+      "note": "Indexed IOM listing says 28 April. ACAPS PDF published 29 April directly confirms 303,300 in Tawila as of 27 April, citing IOM. Original IOM page returned 403 and PDF not directly verified. Secondary publication date must not replace original publication date.",
       "alt_urls": [
         "https://www.unocha.org/publications/report/sudan/sudan-displacement-zamzam-camp-north-darfur-state-flash-update-no-3-2-may-2025",
         "https://www.acaps.org/fileadmin/Data_Product/Main_media/2025029_ACAPS_Sudan_Attack_on_Zamzam_camp_.pdf"

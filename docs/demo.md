@@ -1,33 +1,25 @@
 # Guided demo (about 2 minutes)
 
-`GET /api/demo` returns these steps as ready-to-send requests, plus the headline numbers computed live. All numbers below come from the deterministic engine (scenario `tawila_2025`, optimizer, decision-time information) and are reproducible.
+`GET /api/demo` supplies ready-to-send requests and live-computed highlights. The reference values below were recomputed on 25 October 2026 after the historical-provenance correction. Do not use the old 198,628 / 297,052 headlines: they used a retrospectively sourced March count backdated into April.
 
-| # | What to show | Request | What the judges see |
-|---|---|---|---|
-| 1 | Act immediately | `POST /api/simulate` delay 0 | **198,628** unmet person-days over 7 days |
-| 2 | Wait one day | `POST /api/simulate` delay 24 | **297,052** (+98,424). Each further hour costs about **8,600** person-days |
-| 3 | Describe a situation in words | `POST /api/parse-scenario` "Deliveries may be delayed by 24 hours and we have 30% less transport capacity than usual." | Delay 24 h and transport ×0.70, each with its supporting quote. The user confirms, then the model runs |
-| 4 | What would help most? | `POST /api/interventions` delay 24 | 1. Reports 12 h sooner: **−35,576 (12%)**. 2. Aid 12 h earlier: −18,314 (6%). 3–4. +20% food or trucks: **0** |
-| 5 | Two plans side by side | `POST /api/scenario-compare` | "12 h delay + 20% more trucks" leaves **123,166** fewer unmet person-days than "36 h delay" (31%) |
+## Demonstration sequence
 
-Supporting numbers at 24 h:
-- **Optimizer vs proportional:** 217,283 fewer unmet person-days (42%).
-- **Perfect-hindsight benchmark:** 220,149. That's 77,000 fewer than the optimizer achieves with the information planners actually had.
+1. Act immediately: `POST /api/simulate`, scenario `tawila_2025`, policy `optimized`, delay 0. Reference: **371,751.3** unmet person-days over 168 hours.
+2. Wait one day: same request, delay 24. Reference: **388,248.5**, an increase of **16,497.2**. The forward one-hour marginal change at delay 24 is **702.2** person-days; it is not a constant slope for the whole curve.
+3. Describe a situation: `POST /api/parse-scenario` with “Deliveries may be delayed by 24 hours and we have 30% less transport capacity than usual.” Review delay 24 and transport ×0.70 with their evidence. Require confirmation before running.
+4. Rank interventions: `POST /api/interventions`, delay 24, optimized. Use the returned ranking, parameters and disclaimers rather than a fixed script. At the audited baseline the 12-hour reporting improvement reduces unmet need by approximately **62,889** person-days (**16.2%**). This is conditional on the model's restricted information set and simulated operations, not proof that reporting was the real historical bottleneck.
+5. Compare plans: `POST /api/scenario-compare`, scenario A delay 36; B delay 12 with transport ×1.20. The live demo comparison gives approximately **16,900** fewer unmet person-days for B (**4.2%**). Keep both parameter sets visible.
 
-## How to talk about impact (and what not to say)
+At delay 24, the optimized unweighted result is **1,108,771.5** below proportional (**74.07%**). The perfect-information LP benchmark remains **220,148.6**. These large differences are conditional model outputs, not humanitarian effectiveness estimates.
 
-The model measures **unmet person-days**: one person without one day's food ration. That's a concrete, understandable unit. It is **not** a count of deaths or lives saved; we have no health or mortality model, so claiming lives would be fabricated. Translate it honestly instead:
+## Essential interpretation
 
-- "Every hour of waiting costs about **8,600 person-days**, as if 8,600 people went a whole day without food, for each hour of delay."
-- "Waiting one day adds 98,424 person-days of unmet need. That's the same as **about 14,000 people getting no food for the entire week**."
-- "Compared with a simple proportional split, our optimizer closes a gap equivalent to **31,040 people fed for the whole week** (42% less unmet need)."
-- "In this crisis, getting the displacement count to planners **12 hours sooner** helps more than **20% more food** or **20% more trucks**. The bottleneck was information, not supplies."
+- The March stock of 238,084 was retrospectively published in October. It remains in scoring demand but is excluded from April forecasts. Missing reports produce zero forecasts in the existing algorithm, not evidence of zero people. Heuristics and LP respond differently; this limitation materially affects the comparison.
+- The restricted report set is **not** a reconstruction of everything historical planners knew. Physical initial inventory is still a simulated assumption.
+- Community status is the +72-hour snapshot; coverage and unmet person-days cover all 168 hours.
+- The optimizer minimizes priority-weighted unmet need, not necessarily the lowest unweighted total. Perfect-information guarantees are for its weighted objective only.
+- Unmet person-days are modelled food-gap units, not actual people reached, deliveries, deaths, or lives saved. Any person-day-to-person equivalence is arithmetic, not measured assistance.
+- Historical evidence has mixed verification levels: directly read MSF webpages and ACAPS PDF, indexed IOM content; the original IOM PDFs remain unverified. See [sources](sources.md) and [the final audit](historical-verification-final.md).
+- Without a Gemini key, explanations and parsing use labelled fallbacks. Live demo highlights are recomputed by the backend; verify them before presenting.
 
-Always add: *simulated logistics and historical displacement data; modelled food gaps, not measured deliveries.*
-
-## Things to know before presenting
-
-- **The best intervention depends on the situation.** At 48 h delay, earlier delivery wins by 20%. At half the food supply, more food wins by 42%. That's the point of the tool: it shows which lever matters *now*.
-- **The optimizer is not always best on unweighted totals.** It minimises *priority-weighted* unmet need (new arrivals weigh 1.5×). With scarce supply, its forecast-driven plan can strand food. With perfect information it is always best. Both are in `docs/methodology.md`.
-- **The displacement figures are corroborated, not verified against primary PDFs** (see `docs/sources.md`).
-- **Without a Gemini key,** explanations and parsing use the built-in fallbacks (`source: "fallback"` / `"rules"`), so the demo still works.
+No historical impact or policy recommendation should be claimed from this illustrative replay alone.

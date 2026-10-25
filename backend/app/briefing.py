@@ -17,8 +17,10 @@ from .scenario_params import Params
 DISCLAIMERS = [
     "Results are outcomes of a simulation, not measured aid deliveries.",
     "One food unit is one person's daily ration; unmet person-days measure a modelled food gap, not deaths or health outcomes.",
-    "Displacement figures come from dated IOM DTM / MSF / OCHA reports, cross-checked through secondary sources; "
+    "Displacement evidence has mixed verification levels (MSF primary webpages, indexed IOM webpages, and secondary reports); "
     "the hourly trajectory is interpolated and the split across reception sites is hypothetical.",
+    "The March Tawila caseload is retrospective evidence published in October, excluded from April decision-time forecasts. "
+    "Missing planner information is not a zero population. See source verification notes and dates.",
     "Food supply, transport capacity, transit times, delivery windows and priority weights are simulated assumptions.",
     "Monte Carlo percentiles describe spread under assumed distributions; they are not calibrated confidence intervals.",
     "Intervention rankings compare modelled effectiveness only; no costs are included.",
@@ -109,7 +111,8 @@ def briefing(
         }
     observations = [
         {"id": o.id, "value": o.value, "value_type": o.value_type, "observed": o.observed_end,
-         "published": o.publication_date, "source_id": o.source_id, "verification_status": o.verification_status}
+         "published": o.publication_date or "Unknown (excluded from planner information)",
+         "source_id": o.source_id, "verification_status": o.verification_status}
         for o in scn.observations
     ]
     doc = {

@@ -117,5 +117,11 @@ def test_delay_curve(client):
 
 def test_provenance(client):
     b = client.get("/api/scenarios/tawila_2025/provenance").json()
-    assert all(o["available_to_planners_from_hour"] >= o["observation_hour"] for o in b["observations"])
+    for o in b["observations"]:
+        available = o["available_to_planners_from_hour"]
+        if available is None:
+            assert o["publication_date"] == ""
+            assert o["availability_basis"] == "unknown_publication_excluded"
+        else:
+            assert available >= o["observation_hour"]
     assert "SIMULATED" in b["simulated_operations"]["_label"]

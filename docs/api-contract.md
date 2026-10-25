@@ -253,6 +253,7 @@ These notes describe how the backend implements this contract today. Pydantic mo
 - Responses may contain extra fields, such as `information_mode`, `weighted_unmet_person_days`, `diagnostics`, `perfect_information_benchmark` (in `/compare`), and `model`/`grounding` (in `/explain`). The frontend should ignore fields it doesn't use.
 - `GET /api/health` is an alias of `/health`, so the health check also works under the `/api` base URL.
 - Also available: `GET /api/delay-curve`, `POST /api/montecarlo`, `GET /api/scenarios/{id}/provenance`, `GET /api/scenarios/{id}/forecasts`. See `backend/README.md`.
+- Provenance metadata: `publication_date` is an ISO date or an empty string when unverified; `available_to_planners_from_hour` is a number or `null` when publication timing is unknown. `availability_basis` is `publication_day_plus_one` or `unknown_publication_excluded`. Unknown publications never enter decision-time forecasts, including information-lead variants. This does not change simulation request fields or endpoints.
 
 ### CORS
 
@@ -418,19 +419,19 @@ The four default interventions:
 | `more_food` | Food supply × 1.2 |
 | `more_transport` | Transport capacity × 1.2 |
 
-Response (actual values at 24 h, baseline parameters):
+Response excerpt (24 h, baseline parameters, after the 25 October 2026 provenance correction):
 ```json
 {
-  "baseline": {"total_unmet_person_days": 297052.3, "demand_coverage_pct": 90.37, "effective_parameters": {}, "diagnostics": {}},
+  "baseline": {"total_unmet_person_days": 388248.5, "demand_coverage_pct": 87.41, "effective_parameters": {}, "diagnostics": {}},
   "interventions": [
     {"id": "faster_data", "label": "Displacement reports reach planners 12 hours sooner", "rank": 1, "status": "ok",
-     "total_unmet_person_days": 261476.2, "unmet_person_days_reduced": 35576.1, "improvement_pct": 11.98,
-     "weighted_unmet_person_days_reduced": 0, "equivalent_people_fully_fed_for_horizon": 5082,
-     "demand_coverage_pct": 91.5, "parameter_change": {"information_lead_hours": {"from": 0, "to": 12}},
+     "total_unmet_person_days": 325359.6, "unmet_person_days_reduced": 62888.9, "improvement_pct": 16.2,
+     "weighted_unmet_person_days_reduced": 94333.3, "equivalent_people_fully_fed_for_horizon": 8984,
+     "demand_coverage_pct": 89.45, "parameter_change": {"information_lead_hours": {"from": 0, "to": 12}},
      "effective_parameters": {}, "tradeoffs": ["..."]}
   ],
   "most_effective": "faster_data",
-  "headline": "In this model, 'Displacement reports reach planners 12 hours sooner' avoids the most unmet need: 35,576 person-days (12.0%), equivalent to 5,082 people fed for all 7 days.",
+  "headline": "In this model, 'Displacement reports reach planners 12 hours sooner' avoids the most unmet need: 62,889 person-days (16.2%), equivalent to 8,984 people fed for all 7 days.",
   "note": "Ranks modelled effectiveness only ... not cost-effectiveness ... not verified real-world impact or lives saved."
 }
 ```

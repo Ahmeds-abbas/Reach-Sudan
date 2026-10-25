@@ -1,67 +1,50 @@
 # Sources
 
-The machine-readable registry is `data/raw/sources.json`, and every observation row cites a `source_id`.
+The machine-readable registry is [sources.json](../data/raw/sources.json). Each row in [the observation CSV](../data/raw/tawila_2025_observations.csv) cites a registry ID. The full dated audit, numerical consequences and outstanding access limitations are in [historical-verification-final.md](historical-verification-final.md).
 
-| source_id | What we use | Observation date | Publication date | URL |
-|---|---|---|---|---|
-| `ohchr_zamzam_2025` | Offensive dates 11–13 April 2025 (onset convention) | 11–13 Apr 2025 | — | https://www.ohchr.org/sites/default/files/documents/countries/sudan/ohchr-sudan-rapid-support-forces-zamzam-idp-camp-north-darfur-3-days-safe-refuge-offensive-april-terror-1-en.pdf |
-| `msf_tawila_voicenote_2025` | >10,000 seen 12–13 Apr (lower bound) | 12–13 Apr | ~15 Apr (**not confirmed**) | https://www.doctorswithoutborders.org/latest/sudans-largest-displacement-camp-under-attack |
-| `msf_press_2025_04_18` | >25,000 seen 12–15 Apr (lower bound) | 12–15 Apr | **18 Apr** (corrected from an assumed 16 Apr) | https://www.msf.org/desperate-situation-people-fleeing-zamzam-camp-sudan |
-| `iom_dtm_ffa_007` | 36,187 households in Tawila locality (→ 180,935 individuals, derived) | 17 Apr | 17 Apr | https://dtm.iom.int/reports/dtm-sudan-focused-flash-alert-al-fasher-zamzam-idp-camp-north-darfur-update-007 |
-| `iom_dtm_ffa_008` | Tawila 303,300 individuals (DTM Update 008, as of 27 Apr; reported by OHCHR, OCHA, ACAPS) | 27 Apr | 29 Apr (ACAPS, earliest confirmed) | https://www.acaps.org/fileadmin/Data_Product/Main_media/2025029_ACAPS_Sudan_Attack_on_Zamzam_camp_.pdf |
-| `ocha_flash_3` | Cross-check: about 406,300 displaced from Zamzam, most to Tawila | 2 May | 2 May | https://www.unocha.org/publications/report/sudan/sudan-displacement-zamzam-camp-north-darfur-state-flash-update-no-3-2-may-2025 |
-| `ocha_tawila_orp_2025` | About 327,000 new arrivals in Tawila since April (DTM, 9 July) | 9 Jul | ~Aug 2025 | https://www.unocha.org/publications/report/sudan/sudan-tawila-operational-response-plan-orp-august-october-2025 |
-| `iom_dtm_tawila_snapshot` | 238,084 IDPs in Tawila, March 2025 | Mar 2025 | later 2025 | https://dtm.iom.int/sites/g/files/tmzbdl1461/files/reports/DTM%20Sudan%20Displacement%20and%20Humanitarian%20Needs%20Snapshot-%20Tawila.pdf |
-| `iom_dtm_mobility_20` | Revision 498,955 → 436,685 (Monte Carlo σ) | Apr–May 2025 | 25 Aug 2025 | https://dtm.iom.int/sites/g/files/tmzbdl1461/files/reports/DTM%20Sudan%20Mobility%20Update%2020.pdf |
-| `ccaps_tawila_location` | Tawila point 13.51573 N, 24.86526 E | — | — | https://strauss.tacc.utexas.edu/ccaps/armedConflictLocation/show/5876279 |
+## Verification, checked 25 October 2026
 
-## Handling successive reports
+Verification is claim-specific, not a blanket assertion that all original reports were opened:
 
-DTM and OCHA locality figures are **stocks**: the estimated number of Zamzam IDPs present in a locality at a date (see the household discrepancy below). We interpolate between them as stock levels. We never add successive reports together as if they were new arrivals.
+- `verified_primary_webpage`: the MSF webpages were opened directly; their displayed dates and arrival figures were read.
+- `corroborated_primary_index`: indexed text of an IOM-owned report/listing supports the claim. Direct IOM access returned HTTP 403. This is not direct verification of an original PDF.
+- `verified_secondary_document`: the ACAPS PDF was opened directly. It verifies what ACAPS reports, citing IOM; it does not verify the original IOM PDF.
+- `corroborated_secondary`: attributed evidence in prior excerpts or other publishers' reports; unresolved details remain explicit.
+- `model_assumption_with_primary_event_date`: the event date is supported, but the numerical anchor is a modelling convention.
+- `inaccessible_primary_document` / `unverified_location_reference`: retained references whose original content could not be checked directly.
 
-## Verification status (checked 2026-10-24)
+Multiple reports citing IOM are not independent measurements. Current webpages can be updated; no archived April version of the developing MSF article was inspected.
 
-The primary documents could not be opened from the build environment, because egress to dtm.iom.int, unocha.org, reliefweb.int, msf.org and acaps.org is blocked. Each figure was instead cross-checked against independent web-search excerpts. The CSV records the results in `verification_status`, `checked_against` and `check_notes`.
+## Evidence used
 
-| Observation | Value | Result |
-|---|---|---|
-| Onset 11 Apr | 0 (convention) | Date corroborated (OHCHR, MSF) |
-| MSF 12–13 Apr | >10,000 | Figure corroborated by two excerpts. **Publication date not confirmed** → `unverified_publication_date` |
-| MSF 12–15 Apr | >25,000 | Corroborated. **Publication date corrected to 18 Apr 2025** |
-| DTM Update 007, 17 Apr | 36,187 HH → 180,935 (derived ×5) | Corroborated. Internal check: locality households sum exactly to the 66,405 total. Publication date assumed equal to the as-of date |
-| DTM Update 008, 27 Apr | 303,300 | Corroborated by OHCHR, OCHA Flash Update 3 and ACAPS |
-| DTM, 9 Jul | 327,000 | Corroborated (OCHA ORP). Outside the horizon |
-| DTM, March 2025 | 238,084 | Corroborated by two DTM pages |
+- [MSF, 15 April 2025](https://www.doctorswithoutborders.org/latest/sudans-largest-displacement-camp-under-attack): more than 10,000 people seen arriving on 12–13 April, from Zamzam **and nearby areas**. The publication date is confirmed, not merely assumed. It also supports offensive onset on 11 April; the model's zero-arrival onset anchor is not an observed count.
+- [MSF, 18 April 2025](https://www.msf.org/desperate-situation-people-fleeing-zamzam-camp-sudan): more than 25,000 arrivals observed on 12–15 April. This report overlaps the earlier one; do not sum them. Both are team-observed lower bounds, not complete registrations.
+- [IOM Update 007](https://dtm.iom.int/reports/dtm-sudan-focused-flash-alert-al-fasher-zamzam-idp-camp-north-darfur-update-007): indexed report text gives 36,187 households in Tawila as of 17 April. **180,935 people is an estimate derived by multiplying by five**, using the report's aggregate household/person ratio, not an independently measured individual count. The [indexed IOM listing](https://dtm.iom.int/sudan?field_summary_value=&page=2&sort_by=field_published_date_value&sort_order=DESC&title=) dates publication to 17 April.
+- [IOM Update 008](https://dtm.iom.int/reports/dtm-sudan-focused-flash-alert-al-fasher-zamzam-idp-camp-north-darfur-update-008): the IOM listing dates publication to **28 April**, not 29 April. [ACAPS, 29 April, page 1](https://www.acaps.org/fileadmin/Data_Product/Main_media/2025029_ACAPS_Sudan_Attack_on_Zamzam_camp_.pdf), directly inspected, reports **303,300** displaced people in Tawila as of **27 April**, citing IOM. Original IOM PDF verification remains outstanding.
+- [IOM Tawila snapshot](https://dtm.iom.int/reports/sudan-displacement-and-humanitarian-needs-snapshot-tawila): indexed IOM text retrospectively gives **238,084** existing IDPs in **March**. The [IOM listing](https://dtm.iom.int/regions/middle-east-and-north-africa?page=12) dates this September-period snapshot to **29 October 2025**. Its earlier CSV publication date of 1 April was unsupported and has been removed. It anchors retrospective scoring, not April planning forecasts.
+- [OCHA Tawila ORP, August–October plan period](https://www.unocha.org/publications/report/sudan/sudan-tawila-operational-response-plan-orp-august-october-2025): approximately **327,000 arrivals since April**, attributed to DTM's 9 July update in prior excerpts. The [UNFPA July report](https://www.unfpa.org/sites/default/files/resource-pdf/UNFPA%20Sudan%20SitRep%20%28July%202025%29%20-%20FA.pdf) also repeats the approximate figure and cites ORP. The exact ORP publication date remains unverified; **1 August was a plan-period assumption, not evidence**. The CSV date is now blank and excluded from planning. This later point does not influence the April scoring horizon.
+- [OCHA Flash Update 3, 2 May](https://www.unocha.org/publications/report/sudan/sudan-displacement-zamzam-camp-north-darfur-state-flash-update-no-3-2-may-2025): contextual corroboration only; approximately 406,300 displaced from Zamzam **across destinations**, not the population of Tawila.
+- [IOM Update 009](https://dtm.iom.int/reports/dtm-sudan-focused-flash-alert-al-fasher-north-darfur-update-009): indexed text gives 498,955 displaced in April–May and 436,685 recorded within Sudan as of 29 June. The decrease primarily reflects cross-border movement, not necessarily counting error. July publication is corroborated in the [IPC July alert references](https://www.ipcinfo.org/fileadmin/user_upload/ipcinfo/docs/IPC_Alert_Sudan_July2025.pdf). The retained sigma **0.133** is an approximate, retrospective sensitivity assumption, not a calibrated uncertainty estimate or information known in April. The earlier attribution exclusively to Mobility Update 20 was not directly verified.
+- [CCAPS Tawila location reference](https://strauss.tacc.utexas.edu/ccaps/armedConflictLocation/show/5876279): retained approximate locality point **13.51573 N, 24.86526 E**, not independently verified in this audit. This is not a camp boundary or reception-site location. Sites A, B and C remain hypothetical with **null coordinates**.
 
-`corroborated_secondary` means the figure and date match across independent secondary excerpts. It does **not** mean a person has opened the primary PDF. Before presenting any figure as verified, someone with normal internet access should open each linked document and change the status to `verified_primary`.
+## Three different dates
 
-The correction to the MSF publication date changes what planners know and when. They can now use the 25,000 figure from hour 72 instead of hour 24. Simulation results changed accordingly.
+Observation date describes what period a count refers to. Publication date describes when the cited source was released. Model availability is a separate convention: publication day D becomes usable at **00:00 local time on D+1**, relative to **16 April 2025 00:00 +02:00**. Noon observation timestamps are conventions, not measured survey times.
 
-## DTM household discrepancy
+Thus MSF reports become available at hours **0** and **72**, Update 007 at **48**, Update 008 at **312**, and the retrospective March baseline at **4728**. Unknown publication dates fail closed: no planning availability is assigned. The provenance API represents unknown availability as null, never a fabricated date. The seven-day horizon is hours 0–167 (ending 23 April 00:00).
 
-The 17 April (Update 007) and 27 April (Update 008) DTM figures do not add up the way cumulative arrivals would:
+Correcting Update 008 moves availability from 336 to 312, both outside the horizon, so it has no result effect. Correcting the retrospective baseline **does change decision-time results**; see the audit report. Faster-information counterfactuals never bypass these rules or make unknown publications available.
 
-| Locality | 17 Apr (households) | 27 Apr (households) | Change |
-|---|---|---|---|
-| Al Fasher | 30,060 | 16,778 | **−13,282** |
-| Tawila | 36,187 | 60,660 | +24,473 |
-| All localities | 66,405 | 81,252 | +14,847 |
+## Stocks, arrivals, and double-counting limits
 
-Tawila grew by more than the total, while Al Fasher shrank. The likeliest reading is onward movement: people first counted in Al Fasher locality later moved to Tawila. DTM reports secondary displacement within Al Fasher in the same period. This means:
+April DTM destination estimates are treated as dated locality stocks, never summed as separate arrival flows. MSF observations are interval arrival lower bounds with a broader origin scope. July's cumulative arrivals are not interchangeable with a stock estimate. The scoring path is retrospectively interpolated, including a future 27 April anchor; it is **not measured hourly population** and is never supplied to decision-time forecasts.
 
-1. **The DTM locality figures measure people present, not cumulative arrivals.** We treat them that way: as stock levels, interpolated, never summed.
-2. **Tawila's growth between 17 and 27 April includes secondary movers from Al Fasher.** This is not double counting in our model, because Al Fasher is not modelled.
-3. **Household-to-individual conversion.** Every locality figure equals households × 5.0 exactly (36,187 → 180,935; 60,660 → 303,300; 16,778 → 83,890). The 17 April total also equals households × 5.0 exactly (66,405 → 332,025). The 27 April total does not: 406,265 vs 81,252 × 5 = 406,260. This is a 5-person difference with no effect on the model. Individuals are therefore DTM estimates derived from households, not head counts.
-4. **Different reference dates.** Some secondary sources describe the 81,252 / 406,265 total as "displaced during 13–14 April" while giving the locality split "as of 27 April". We use only the dated locality figures.
-5. **Later revisions.** DTM later reported 498,955 displaced from Zamzam in April–May, then revised it to 436,685 (cross-border movement to Chad). Our Monte Carlo population uncertainty (σ = 0.133) is based on this revision.
+The model assumes separate pre-surge and new-displacement groups. Site shares (45%, 35%, 20%) sum to one, preventing arithmetic duplication within that split. This **does not establish person-level deduplication in historical reports**. Similarity of 238,084 + 327,000 to an approximate 560,000 total is not proof that cohorts do not overlap.
 
-**Primary check still needed:** open DTM Updates 007 and 008 and confirm the household tables above. Our numbers come from search excerpts of the DTM page, OCHA, OHCHR and ACAPS, which all agree.
+The earlier locality household comparison (Al Fasher 30,060 → 16,778; Tawila 36,187 → 60,660; all destinations 66,405 → 81,252) is an attributed comparison, not measured origin–destination flows. Onward movement is a possible explanation alongside changed coverage and revisions; no specific transfer is inserted as an observation. Household ×5 arithmetic is an estimate and cannot establish that every source used that conversion. The reported 406,265 total differs from 81,252 ×5 = 406,260 by five; this unresolved discrepancy does not enter the Tawila model.
 
-## Double counting
+## Simulated assumptions and limitations
 
-- **Successive reports are never summed.** Each DTM figure is a stock estimate of people present, and each MSF figure a running count since 12 April. The realised trajectory interpolates between these totals as stock levels (tested: the trajectory never exceeds the largest point estimate).
-- **The two population groups don't overlap.** The pre-surge caseload (238,084, March 2025) and the post-13 April Zamzam arrivals are separate groups. DTM's own July figures support this: 238,084 + 327,000 = 565,084, close to OCHA's stated total of about 560,000 IDPs in Tawila.
-- **Each person is counted once.** Every community belongs to exactly one group, and the reception-site shares sum to 1 (validated on load).
-- **MSF counts are lower bounds only.** They include people from "nearby areas", not just Zamzam, and come from one team's observations. They feed planners' early information and validation checks, never the realised trajectory.
-- **Known overestimate risk:** departures from Tawila are assumed to be zero. DTM attributes its later downward revision of the Zamzam total partly to onward movement to Chad, so the real population present in Tawila may be lower than the cumulative arrival counts.
-- **Not modelled:** Al Fasher (83,890) and the smaller localities are excluded, so nobody is counted in both Tawila and Al Fasher.
+Food supply, ration units, depot replenishment, transport capacity, transit times, delivery windows, two-day initial stock, priority weights, the site split, zero-onset anchor, damping and uncertainty distributions are **simulated assumptions**, not WFP/partner operational measurements. The constant March stock and no-departure simplification are scoring assumptions. Actual movement, overlap, departures and counts remain uncertain.
+
+No eligible report for a group produces a zero planning forecast in the existing algorithm: this means **missing information, not zero people**. Excluding the retrospective baseline exposes this limitation, particularly for the heuristic policies. Initial physical inventories remain simulated inputs scaled to scoring population; this is not a reconstruction of everything historical planners knew. Perfect-information results remain labelled hindsight benchmarks. Outputs are modelled food gaps, not actual people reached, deliveries, lives saved or measured humanitarian impact.

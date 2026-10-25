@@ -161,7 +161,10 @@ def test_no_hindsight_leakage():
 
 
 def test_lower_bounds_respected_by_interpolation():
-    assert get_scenario("tawila_2025").validation_warnings == []
+    scn = get_scenario("tawila_2025")
+    for o in scn.observations:
+        if o.value_type == "lower_bound" and 0 <= o.hour < scn.horizon:
+            assert scn.group_population[o.group][int(o.hour)] >= o.value
 
 
 def test_monte_carlo_reproducible():
@@ -221,7 +224,7 @@ def test_cumulative_reports_not_summed():
     for g, series in scn.group_population.items():
         points = [o.value for o in scn.observations if o.group == g and o.value_type != "lower_bound"]
         assert series.max() <= max(points) + 1e-6
-    # The existing caseload and the new arrivals are disjoint groups, and every community belongs to exactly one.
+    # The model assumes disjoint groups; this arithmetic does NOT verify historical person-level deduplication.
     new = scn.group_population["tawila_new_arrivals"]
     total = sum(scn.population[i] for i, c in enumerate(scn.communities) if c.group == "tawila_new_arrivals")
     np.testing.assert_allclose(total, new)

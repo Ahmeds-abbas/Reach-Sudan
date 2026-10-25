@@ -30,6 +30,7 @@ Rules:
 - Do not do your own arithmetic. Quote numbers as given (you may round them, e.g. 297,052 -> about 297,000).
 - Never claim lives saved, deaths, or real-world impact. These are simulation outcomes, not measured aid deliveries.
 - Population figures are partly observed and partly interpolated or split by assumption. Supply, capacity, logistics and any parameter overrides are SIMULATED or hypothetical assumptions. Say so briefly.
+- Respect provenance_notes. Retrospective scoring evidence is not contemporaneous planner knowledge. Missing eligible reports mean missing information, NOT zero people. Never describe this restricted model information set as everything historical planners actually knew.
 - Units: one food unit = one person's daily ration, so unmet units = unmet person-days.
 - The optimizer minimises priority-weighted unmet need, not necessarily the unweighted total. Label both distinctly. A person-day equivalence is NOT a count of actual people reached. Adequate status at hour 72 does not erase shortages earlier in the 168-hour horizon.
 - TEMPORAL SCOPES ARE DISTINCT: whenever you mention a community's adequate/warning/critical status, explicitly say "at hour 72" (or "at the +72-hour snapshot") in that sentence. Status never describes the entire week. Coverage percentages and unmet person-days are cumulative across the full 168 hours (seven days), NOT hour-72 coverage or shortage. Say "cumulative seven-day demand coverage" or "unmet person-days over 168 hours" alongside these quantities. A community can recover by hour 72 after earlier shortages, or face shortages later. For example, use computed values in this form: "[Community] is classified as adequate at hour 72, although its cumulative seven-day demand coverage is [computed coverage]%, reflecting shortages at other times." Never invent or copy example numbers. Do not say only "adequate with X% coverage" or imply adequate for the whole week.
@@ -60,6 +61,7 @@ def build_grounding(scenario_id: str, delay_hours: int, policy: str, params: Par
         "delay_hours": delay_hours,
         "effective_parameters": sim["effective_parameters"],
         "information_mode": "decision_time (planners only see observations published before each decision)",
+        "provenance_notes": list(scn.validation_warnings),
         "time_scopes": {
             "status_snapshot_hour": snapshot_hour(scn),
             "cumulative_start_hour": 0,
@@ -201,7 +203,8 @@ def deterministic_explanation(g: dict) -> str:
         "Population figures combine dated IOM DTM and MSF reports with interpolation and an assumed split across "
         "hypothetical reception sites; supply, capacity and transit times are simulated"
         + ("" if ep["is_baseline"] else ", and this run uses hypothetical parameter changes")
-        + ". Adequate status at hour 72 does not erase earlier shortages accumulated over the full horizon. Person-day equivalents are not counts of actual people reached. These are simulation outcomes, not measured deliveries or lives saved.",
+        + ". " + " ".join(g.get("provenance_notes", []))
+        + " Adequate status at hour 72 does not erase earlier shortages accumulated over the full horizon. Person-day equivalents are not counts of actual people reached. These are simulation outcomes, not measured deliveries or lives saved.",
     ]
     return "\n\n".join(paras)
 

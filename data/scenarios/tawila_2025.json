@@ -9,16 +9,16 @@
   "ration_units_per_person_per_day": 1.0,
   "observations_file": "raw/tawila_2025_observations.csv",
   "observation_time_convention": "An observation is timestamped at 12:00 local time on its observed_end date. Event-onset assumptions are timestamped at 00:00 on observed_start.",
-  "availability_convention": "Data published on day D is usable by planners from 00:00 local time on day D+1.",
-  "trajectory_method": "Piecewise-linear interpolation through point estimates (lower bounds are used only for validation), held constant after the last point inside the data. DTM figures are location (stock) estimates of people present, so they are never summed as independent flows.",
+  "availability_convention": "A source publication date D makes a report usable from 00:00 local time on D+1. Unknown publication dates are excluded from planner information. Observation dates and plan periods are not publication dates. Retrospective publications are not backdated.",
+  "trajectory_method": "Retrospective piecewise-linear scoring trajectory through point estimates, including the zero-onset modelling anchor. MSF lower bounds never anchor realised demand. April DTM locality estimates are treated as stocks and never summed as arrival flows. July cumulative arrivals are retained outside the April horizon, not claimed equivalent to stocks. Hourly interpolation and constant March baseline are assumptions, not measured hourly counts.",
   "groups": {
     "tawila_new_arrivals": {
       "label": "Estimated Zamzam IDPs present in Tawila locality (DTM location counts; departures from Tawila assumed zero)",
       "monte_carlo_sigma": 0.133,
-      "monte_carlo_sigma_source": "abs(ln(498955/436685)) from the IOM DTM revision of the Zamzam displacement total (Mobility Update 20). A rough proxy for count uncertainty."
+      "monte_carlo_sigma_source": "Retrospective sensitivity assumption: 0.133 approximates abs(ln(498955/436685)), figures corroborated in indexed IOM Focused Flash Alert Update 009 (6 July 2025; as of 29 June). Counts change partly with cross-border movement, not solely measurement error. Not an April-known or calibrated uncertainty distribution; used only for ex-post Monte Carlo evaluation."
     },
     "tawila_existing_idps": {
-      "label": "IDPs already in Tawila locality before the surge (March 2025 DTM)",
+      "label": "March 2025 existing-IDP stock (retrospective IOM evidence published October; scoring only during April)",
       "monte_carlo_sigma": 0.05,
       "monte_carlo_sigma_source": "Assumption"
     }
@@ -26,7 +26,7 @@
   "forecast": {
     "method": "damped_trend",
     "damping_hours": 48.0,
-    "note": "The planner extrapolates the slope between the last two available observations, damped exponentially. Lower bounds are used as if they were point estimates, because they are the only figures planners had."
+    "note": "The planner extrapolates the last two eligible observations with exponential damping. Treating MSF lower bounds as points is a modelling assumption, not a claim about all information historical planners had. The retrospective March count is not eligible during April. A group with no eligible report has zero forecast (missing information, not zero population); policies respond differently to this limitation."
   },
   "communities": [
     {
@@ -40,7 +40,7 @@
       "transit_hours": 4,
       "initial_inventory_days": 2.0,
       "delivery_window_local_hours": null,
-      "data_label": "population observed (DTM, March 2025); location is the Tawila locality point; logistics simulated"
+      "data_label": "March stock retrospectively reported by IOM in October; held constant for scoring, unavailable to April forecasts; approximate locality point, not a camp boundary; logistics simulated"
     },
     {
       "id": "tawila_site_a",
@@ -53,7 +53,7 @@
       "transit_hours": 6,
       "initial_inventory_days": 0.0,
       "delivery_window_local_hours": null,
-      "data_label": "45% of observed Tawila arrivals (split simulated); site and logistics hypothetical"
+      "data_label": "45% of interpolated Tawila locality stock (split simulated); site and logistics hypothetical; no verified coordinates"
     },
     {
       "id": "tawila_site_b",
@@ -66,7 +66,7 @@
       "transit_hours": 10,
       "initial_inventory_days": 0.0,
       "delivery_window_local_hours": [6, 18],
-      "data_label": "35% of observed Tawila arrivals (split simulated); daylight-only deliveries; hypothetical"
+      "data_label": "35% of interpolated Tawila locality stock (split simulated); daylight-only deliveries; site hypothetical; no verified coordinates"
     },
     {
       "id": "tawila_site_c",
@@ -79,7 +79,7 @@
       "transit_hours": 16,
       "initial_inventory_days": 0.0,
       "delivery_window_local_hours": [6, 18],
-      "data_label": "20% of observed Tawila arrivals (split simulated); remote, daylight-only deliveries; hypothetical"
+      "data_label": "20% of interpolated Tawila locality stock (split simulated); remote, daylight-only deliveries; site hypothetical; no verified coordinates"
     }
   ],
   "operations": {
