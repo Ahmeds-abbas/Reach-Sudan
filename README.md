@@ -1,31 +1,9 @@
-# The Cost of Waiting
+# Reach Sudan
 
-The Cost of Waiting is an OxHack 2026 project exploring how delays affect outcomes across different scenarios. This repository is organized so frontend and backend work can proceed independently.
+**Reach Sudan** is a humanitarian decision-support platform developed at **OxHack 2026, University of Oxford**. It explores how delays in humanitarian aid delivery affect vulnerable communities and how better resource allocation can reduce their impact.
 
-## Project structure
+Using mathematical optimization, scenario simulations, and interactive visualizations, the platform allows users to compare aid distribution strategies, simulate delays and supply constraints, and measure their consequences.
 
-- `frontend/` — React, TypeScript, Vite, and Tailwind CSS application
-- `backend/` — placeholders for the backend application and its tests
-- `data/` — raw, processed, and scenario data
-- `docs/` — project documentation
+The goal is to demonstrate how data-driven decision-making can help humanitarian organizations allocate limited resources more effectively, prioritize communities in need, and minimize the human cost of waiting.
 
-## Run the frontend
-
-Prerequisites: Node.js 20 or newer and npm.
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Vite will print the local development URL. To create and preview a production build:
-
-```bash
-npm run build
-npm run preview
-```
-
-## Development status
-
-This repository currently contains the project foundation only. The dashboard, maps, charts, timelines, Gemini integration, API implementation, and optimization engine are intentionally not implemented yet.
+The project combines a frontend dashboard with a Python-based backend for simulation, optimization, and analysis.
